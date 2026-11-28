@@ -1,0 +1,24 @@
+# Python & environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Large data, databases & generated artifacts
+02_raw/
+03_processed_market/
+04_global_factors/
+04_diagnostics/*.png
+05_features/*.parquet
+05_features/*.csv
+06_models/*.parquet
+07_backtest/*.jsonl
+*.duckdb
+*.duckdb.wal
+*.pickle
+*.log
+HALT.lock
+
+# OS / IDE
+.DS_Store
+Thumbs.db
