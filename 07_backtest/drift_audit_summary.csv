@@ -1,0 +1,2 @@
+as_of_date,regime_tier,ks_covariate_drift_pval,covariate_drift_alert,rolling_dm_60d_pval,concept_drift_alert
+2026-11-27,HIGH_VOL,0.1031,False,0.8015,True

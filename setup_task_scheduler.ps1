@@ -1,0 +1,25 @@
+# ==============================================================================
+# Antigravity OBX25 Windows Task Scheduler Setup Script
+# Run in PowerShell from the project root to register daily Mon-Fri tasks.
+# ==============================================================================
+
+$ProjectDir = "G:\My Drive\OBX Global Market Spillovers Research"
+$PythonExe  = if (Test-Path "$ProjectDir\.venv\Scripts\python.exe") { "$ProjectDir\.venv\Scripts\python.exe" } else { "python" }
+
+$Action1 = New-ScheduledTaskAction -Execute $PythonExe -Argument "update_pipeline.py `"$ProjectDir`"" -WorkingDirectory $ProjectDir
+$Trigger1 = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At "08:30"
+Register-ScheduledTask -TaskName "Antigravity_01_DataRefresh" -Action $Action1 -Trigger $Trigger1 -Description "Pulls global closes and updates feature matrix" -Force
+
+$Action2 = New-ScheduledTaskAction -Execute $PythonExe -Argument "-c `"from agents.newsweb_agent import NewswebAgent; print(NewswebAgent().scan_headlines(fetch_live=True))`"" -WorkingDirectory $ProjectDir
+$Trigger2 = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At "08:40"
+Register-ScheduledTask -TaskName "Antigravity_02_NewswebAudit" -Action $Action2 -Trigger $Trigger2 -Description "Audits pre-open Oslo Bors Newsweb disclosures" -Force
+
+$Action3 = New-ScheduledTaskAction -Execute $PythonExe -Argument "agents\orchestrator.py `"$ProjectDir`" --execute-preopen" -WorkingDirectory $ProjectDir
+$Trigger3 = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At "08:45"
+Register-ScheduledTask -TaskName "Antigravity_03_PreOpenExecution" -Action $Action3 -Trigger $Trigger3 -Description "Executes pre-open auction portfolio cycle" -Force
+
+$Action4 = New-ScheduledTaskAction -Execute $PythonExe -Argument "scripts\post_close_accounting.py `"$ProjectDir`"" -WorkingDirectory $ProjectDir
+$Trigger4 = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At "16:35"
+Register-ScheduledTask -TaskName "Antigravity_04_PostCloseAudit" -Action $Action4 -Trigger $Trigger4 -Description "Runs post-close tax accounting and drift tests" -Force
+
+Get-ScheduledTask -TaskName "Antigravity_*" | Select-Object TaskName, State

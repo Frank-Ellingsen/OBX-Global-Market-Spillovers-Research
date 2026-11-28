@@ -1,0 +1,3 @@
+bucket,tax_rate_pct,trades,gross_pnl_nok,tax_nok,net_pnl_nok
+Bucket 1: Physical OBX Equities (Fritaksmetoden),0.0,1,2193.03,0.0,2193.03
+Bucket 2: Derivatives (OBXF / Hedges),22.0,0,0.0,0.0,0.0

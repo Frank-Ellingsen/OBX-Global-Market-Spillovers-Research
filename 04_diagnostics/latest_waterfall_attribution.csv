@@ -1,0 +1,6 @@
+factor,latest_value,beta,contribution_bps
+feat_us_sp500_ret_1d,0.0,0.1051,0.0
+feat_us_vix_change_1d,-1.490002,-0.0004,5.32
+feat_asia_nikkei_ret,0.020859,0.1817,37.89
+feat_com_brent_ret_1d,0.0,0.0241,0.0
+feat_fx_usdnok_ret_1d,-0.002192,0.0166,-0.36

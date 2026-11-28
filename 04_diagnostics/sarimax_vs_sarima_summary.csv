@@ -1,0 +1,3 @@
+model,aic,oos_rmse_pct,oos_mae_pct,oos_corr
+"SARIMA(1,0,1) Endogenous",-9293.91,0.4213,0.3149,-0.0523
+"SARIMAX(1,0,1) + Global Exog",-9804.55,0.5034,0.3698,0.2802

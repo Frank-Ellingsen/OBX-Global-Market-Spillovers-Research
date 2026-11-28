@@ -187,11 +187,10 @@ def run_ingestion(use_embeddings: bool | None = None) -> dict:
         p for p in VAULT_DIR.rglob("*")
         if p.is_file() and p.suffix.lower() in supported_exts and "storage" not in p.parts and "scripts" not in p.parts
     ]
-    # Include root project specifications & README for complete coverage
-    root_specs = [
-        p for p in PROJECT_ROOT.glob("*.md")
-        if p.is_file()
-    ]
+    # Include README.md and docs/ specifications for complete coverage
+    docs_dir = PROJECT_ROOT / "docs"
+    doc_files = [p for p in docs_dir.rglob("*") if p.is_file() and p.suffix.lower() in supported_exts] if docs_dir.exists() else []
+    root_specs = [p for p in PROJECT_ROOT.glob("*.md") if p.is_file()] + doc_files
     files_to_process = sorted(set(vault_files + root_specs))
 
     con = duckdb.connect(str(DB_PATH))
