@@ -4,7 +4,13 @@
 # ==============================================================================
 
 $ProjectDir = "G:\My Drive\OBX Global Market Spillovers Research"
-$PythonExe  = if (Test-Path "$ProjectDir\.venv\Scripts\python.exe") { "$ProjectDir\.venv\Scripts\python.exe" } else { "python" }
+$PythonExe  = if (Test-Path "C:\venvs\obx25\Scripts\python.exe") {
+    "C:\venvs\obx25\Scripts\python.exe"
+} elseif (Test-Path "$ProjectDir\.venv\Scripts\python.exe") {
+    "$ProjectDir\.venv\Scripts\python.exe"
+} else {
+    "python"
+}
 
 $Action1 = New-ScheduledTaskAction -Execute $PythonExe -Argument "update_pipeline.py `"$ProjectDir`"" -WorkingDirectory $ProjectDir
 $Trigger1 = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At "08:30"

@@ -42,7 +42,7 @@ with st.sidebar:
     st.metric("Indexed Chunks", f"{stats['chunks']:,}", help="Semantic chunks indexed in BM25 + DuckDB.")
     st.metric("Vector Embeddings", f"{stats['embedded_chunks']:,}", help="768d nomic-embed-text embeddings (when Ollama is running).")
 
-    if st.button("🔄 Sync Knowledge Vault", use_container_width=True, help="Re-scans finance_knowledge_bank/ and project .md files."):
+    if st.button("🔄 Sync Knowledge Vault", width="stretch", help="Re-scans finance_knowledge_bank/ and project .md files."):
         with st.spinner("Syncing knowledge vault..."):
             res = run_ingestion()
             st.success(f"Synced {res['total_docs']} docs ({res['total_chunks']} chunks).")
@@ -54,7 +54,7 @@ with st.sidebar:
         ["Hybrid Document RAG", "Analytical Text-to-SQL"],
         help="RAG searches PDFs & blueprints; Text-to-SQL queries obx_spillovers.duckdb."
     )
-    if st.button("🧹 Clear Chat History", use_container_width=True):
+    if st.button("🧹 Clear Chat History", width="stretch"):
         st.session_state.messages = []
         st.rerun()
 
@@ -92,7 +92,7 @@ if prompt := st.chat_input("Enter your research or data question..."):
                     sql, cols, data = generate_and_execute_sql(prompt)
                     st.code(sql, language="sql")
                     if data:
-                        st.dataframe(pd.DataFrame(data, columns=cols), use_container_width=True, hide_index=True)
+                        st.dataframe(pd.DataFrame(data, columns=cols), width="stretch", hide_index=True)
                         answer = f"Executed read-only SQL cleanly. Returned {len(data)} rows."
                     else:
                         answer = "Query executed cleanly; 0 rows returned."

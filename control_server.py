@@ -28,8 +28,10 @@ ALLOWED_JOBS = {
     "process_features": [sys.executable, str(PROJECT_ROOT / "process_features.py"), str(PROJECT_ROOT)],
     "tag_regimes": [sys.executable, str(PROJECT_ROOT / "tag_crisis_regimes.py"), str(PROJECT_ROOT)],
     "phase4_diag": [sys.executable, str(PROJECT_ROOT / "run_phase4_diagnostics.py"), str(PROJECT_ROOT)],
+    "time_series": [sys.executable, str(PROJECT_ROOT / "scripts" / "time_series_diagnostics.py"), str(PROJECT_ROOT)],
     "run_models": [sys.executable, str(PROJECT_ROOT / "run_all_models.py"), str(PROJECT_ROOT)],
     "preopen_agents": [sys.executable, str(PROJECT_ROOT / "agents" / "orchestrator.py"), str(PROJECT_ROOT), "--execute-preopen"],
+    "post_close": [sys.executable, str(PROJECT_ROOT / "scripts" / "post_close_accounting.py"), str(PROJECT_ROOT)],
     "sync_vault": [sys.executable, str(PROJECT_ROOT / "finance_knowledge_bank" / "scripts" / "ingest_knowledge_vault.py")],
     "run_tests": [sys.executable, "-m", "unittest", "discover", "-s", str(PROJECT_ROOT / "tests"), "-v"],
 }
@@ -130,6 +132,8 @@ def _build_status_payload() -> dict:
         "ablation": _read_csv_rows("07_backtest/feature_block_ablation_results.csv"),
         "latest_packet": _read_latest_packet(),
         "blotter": _read_csv_rows("07_backtest/paper_trade_blotter.csv", limit=10),
+        "tax_ledger": _read_csv_rows("07_backtest/tax_ledger_summary.csv"),
+        "drift_audit": _read_csv_rows("07_backtest/drift_audit_summary.csv"),
         "jobs": {
             jid: {"status": st["status"], "returncode": st["returncode"], "log": "".join(st["lines"][-80:])}
             for jid, st in _JOBS.items()

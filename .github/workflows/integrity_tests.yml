@@ -20,7 +20,7 @@ jobs:
           pip install -r requirements.txt
       - name: Syntax check all Python modules
         run: |
-          python -m compileall -q agents scripts finance_knowledge_bank/scripts tests
+          python -m compileall -q core agents scripts finance_knowledge_bank/scripts tests
       - name: Run friction and tax accounting unit tests
         run: |
           python -m unittest tests/test_friction_and_tax.py -v

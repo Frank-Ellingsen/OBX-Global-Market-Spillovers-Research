@@ -236,8 +236,16 @@
         <button onclick="runJob('phase4_diag')">Run</button>
       </div>
       <div class="wf-card">
+        <div><div class="wf-title">STL &amp; SARIMAX Attribution</div><div class="wf-desc">scripts/time_series_diagnostics.py</div></div>
+        <button onclick="runJob('time_series')">Run</button>
+      </div>
+      <div class="wf-card">
         <div><div class="wf-title">Phase 5–8: M0–M5 &amp; GARCH-X</div><div class="wf-desc">run_all_models.py + DM/Memmel tests</div></div>
         <button onclick="runJob('run_models')">Run</button>
+      </div>
+      <div class="wf-card">
+        <div><div class="wf-title">Post-Close Tax &amp; Drift Audit</div><div class="wf-desc">scripts/post_close_accounting.py</div></div>
+        <button onclick="runJob('post_close')">Run</button>
       </div>
       <div class="wf-card">
         <div><div class="wf-title">Sync Knowledge Vault</div><div class="wf-desc">ingest_knowledge_vault.py (BM25 + DuckDB)</div></div>

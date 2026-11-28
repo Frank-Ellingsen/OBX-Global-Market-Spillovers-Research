@@ -2,24 +2,19 @@
 setlocal
 cd /d "%~dp0"
 
+set "PYEXE=python"
+if exist "%~dp0.venv\Scripts\python.exe" set "PYEXE=%~dp0.venv\Scripts\python.exe"
+if exist "C:\venvs\obx25\Scripts\python.exe" set "PYEXE=C:\venvs\obx25\Scripts\python.exe"
+
 netstat -ano | findstr ":8501 " | findstr "LISTENING" >nul
 if not errorlevel 1 (
-    echo ============================================================
-    echo  Streamlit workbench is already running on http://localhost:8501
-    echo  Opening browser...
-    echo ============================================================
     start "" "http://localhost:8501"
     exit /b 0
 )
 
 echo ============================================================
-echo  OBX Global Market Spillovers Research Workbench
-echo  Starting Streamlit on http://localhost:8501
+echo  OBX25 Research Workbench (http://localhost:8501)
+echo  Runtime: %PYEXE%
 echo ============================================================
-
-python -m streamlit run "app.py" --server.port 8501
-if errorlevel 1 (
-    echo.
-    echo [ERROR] Failed to start Streamlit workbench.
-    pause
-)
+"%PYEXE%" -m streamlit run "app.py" --server.port 8501
+if errorlevel 1 pause

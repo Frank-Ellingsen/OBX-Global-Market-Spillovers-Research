@@ -2,6 +2,10 @@
 setlocal
 cd /d "%~dp0"
 
+set "PYEXE=python"
+if exist "%~dp0.venv\Scripts\python.exe" set "PYEXE=%~dp0.venv\Scripts\python.exe"
+if exist "C:\venvs\obx25\Scripts\python.exe" set "PYEXE=C:\venvs\obx25\Scripts\python.exe"
+
 netstat -ano | findstr ":8502 " | findstr "LISTENING" >nul
 if not errorlevel 1 (
     start "" "http://localhost:8502"
@@ -9,12 +13,8 @@ if not errorlevel 1 (
 )
 
 echo ============================================================
-echo  OBX25 Knowledge Bank RAG & Data-Chatbot
-echo  Starting Streamlit on http://localhost:8502
+echo  OBX25 Knowledge Bank RAG & Data-Chatbot (http://localhost:8502)
+echo  Runtime: %PYEXE%
 echo ============================================================
-
-python -m streamlit run "finance_knowledge_bank\scripts\chatbot_app.py" --server.port 8502
-if errorlevel 1 (
-    echo [ERROR] Failed to start Knowledge Chatbot.
-    pause
-)
+"%PYEXE%" -m streamlit run "finance_knowledge_bank\scripts\chatbot_app.py" --server.port 8502
+if errorlevel 1 pause

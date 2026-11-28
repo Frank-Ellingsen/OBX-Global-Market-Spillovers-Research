@@ -1,868 +1,380 @@
+#!/usr/bin/env python3
 """
 Interactive Research Workbench & Dynamic Hedge Fund Cockpit
 OBX 24-Hour Global Spillover Quantitative Strategy
+
+Streamlined architecture:
+  - Imports single-source-of-truth M0-M5 ladder & econometric tests from core.econometrics
+  - Guards all Streamlit UI rendering inside render_app() (zero import-time side effects)
+  - Uses lock-free short-lived DuckDB read_only connections with Parquet fallback
+  - Replaces deprecated use_container_width with width="stretch"
+  - Connects every tab to live Layer 5-7 artifacts (no synthetic/hardcoded metrics)
 """
 
-import os
-import sys
 import datetime
+import io
 from pathlib import Path
 
-import streamlit as st
-import pandas as pd
-import numpy as np
 import duckdb
-from scipy import stats
-from sklearn.linear_model import Ridge, LogisticRegression
-from sklearn.preprocessing import StandardScaler
+import numpy as np
+import pandas as pd
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
+import streamlit as st
+from sklearn.linear_model import Ridge
 
-# -----------------------------------------------------------------------------
-# 1. Page Configuration & Theme
-# -----------------------------------------------------------------------------
-st.set_page_config(
-    page_title="OBX Global Spillover Hedge Fund Cockpit",
-    page_icon="🦅",
-    layout="wide",
-    initial_sidebar_state="expanded"
+from core.econometrics import (
+    ANNUALIZATION_FACTOR,
+    diebold_mariano_test,
+    get_feature_subsets,
+    jobson_korkie_memmel_test,
+    pesaran_timmermann_test,
+    resolve_project_root,
 )
 
-# Custom Styling for Institutional Look & Tooltip Accessibility
-st.markdown("""
-<style>
-    .metric-card {
-        background-color: #f8f9fa;
-        border: 1px solid #e9ecef;
-        border-radius: 8px;
-        padding: 14px;
-        margin-bottom: 10px;
-    }
-    .stTooltipIcon {
-        color: #0d6efd;
-    }
-    .badge-live {
-        background-color: #28a745;
-        color: white;
-        padding: 4px 8px;
-        border-radius: 4px;
-        font-weight: bold;
-        font-size: 0.85rem;
-    }
-    .badge-stale {
-        background-color: #dc3545;
-        color: white;
-        padding: 4px 8px;
-        border-radius: 4px;
-        font-weight: bold;
-        font-size: 0.85rem;
-    }
-    .explainer-box {
-        background-color: #e7f3fe;
-        border-left: 5px solid #2196F3;
-        padding: 12px 16px;
-        border-radius: 4px;
-        margin-bottom: 15px;
-        font-size: 0.95rem;
-    }
-</style>
-""", unsafe_allow_html=True)
+MODEL_LADDER = get_feature_subsets(strict_cutoff=True)
 
 
-# -----------------------------------------------------------------------------
-# 2. Dynamic Directory Resolution (Zero Hardcoding)
-# -----------------------------------------------------------------------------
-def resolve_project_root() -> Path:
-    env_root = os.environ.get("OBX_PROJECT_ROOT")
-    if env_root and Path(env_root).exists():
-        return Path(env_root)
-    # Check current directory
-    cwd = Path.cwd()
-    if (cwd / "05_features" / "feature_matrix_daily.parquet").exists() or (cwd / "obx_spillovers.duckdb").exists():
-        return cwd
-    # Check parent
-    if (cwd.parent / "05_features" / "feature_matrix_daily.parquet").exists():
-        return cwd.parent
-    # Fallback to standard Google Drive mount if exists
-    default_gdrive = Path(r"G:\My Drive\OBX Global Market Spillovers Research")
-    if default_gdrive.exists():
-        return default_gdrive
-    return cwd
+def jobson_korkie_sharpe_test(r_a: np.ndarray, r_b: np.ndarray):
+    return jobson_korkie_memmel_test(r_a, r_b)
 
 
-# -----------------------------------------------------------------------------
-# 3. Dynamic Data Loader & Schema Introspector
-# -----------------------------------------------------------------------------
-@st.cache_data(show_spinner=False)
-def load_and_introspect_data(project_root_str: str):
-    root = Path(project_root_str)
-    parquet_path = root / "05_features" / "feature_matrix_daily.parquet"
+def load_feature_data(root: Path) -> tuple[pd.DataFrame, str]:
+    """Lock-free DuckDB read_only loader with direct Parquet fallback."""
     db_path = root / "obx_spillovers.duckdb"
-    
-    df = None
-    source_type = ""
-    
-    # 1. Try DuckDB
+    pq_path = root / "05_features" / "feature_matrix_daily.parquet"
+
     if db_path.exists():
+        con = None
         try:
             con = duckdb.connect(str(db_path), read_only=True)
-            tables = [r[0] for r in con.execute("SHOW TABLES").fetchall()]
-            if "feature_matrix" in tables:
-                df = con.execute("SELECT * FROM feature_matrix ORDER BY date ASC").fetchdf()
-                source_type = f"DuckDB ({db_path.name} : feature_matrix)"
-            con.close()
+            df = con.execute("SELECT * FROM feature_matrix ORDER BY date ASC").df()
+            return df, f"DuckDB ({db_path.name})"
         except Exception:
-            df = None
-            
-    # 2. Try Parquet
-    if df is None and parquet_path.exists():
-        try:
-            df = pd.read_parquet(parquet_path)
-            if "date" in df.columns:
-                df["date"] = pd.to_datetime(df["date"])
-                df = df.sort_values("date").reset_index(drop=True)
-            source_type = f"Parquet ({parquet_path.name})"
-        except Exception:
-            df = None
-            
-    # 3. Fallback Synthesizer for UI Testing / Zero-File Environments
-    if df is None:
-        dates = pd.date_range("2015-01-05", "2026-11-27", freq="B")
-        n = len(dates)
-        np.random.seed(42)
-        # Generate representative series
-        brent_ret = np.random.normal(0.0003, 0.022, n)
-        us_ret = np.random.normal(0.0004, 0.012, n)
-        nikkei_ret = 0.35 * us_ret + np.random.normal(0.0002, 0.011, n)
-        us_vix = np.clip(18.0 + np.random.normal(0, 5, n), 10.0, 75.0)
-        
-        # Grounded correlation into opening gap
-        gap_ret = 0.30 * us_ret + 0.15 * nikkei_ret + 0.25 * brent_ret + np.random.normal(0, 0.005, n)
-        intra_ret = np.random.normal(0.0001, 0.009, n) # near zero spillover
-        
-        df = pd.DataFrame({
-            "date": dates,
-            "target_basket_gap_ret": gap_ret,
-            "target_gap_ret": gap_ret + np.random.normal(0, 0.001, n),
-            "target_intraday_ret": intra_ret,
-            "target_cc_ret": gap_ret + intra_ret,
-            "target_realized_vol_20d": np.abs(gap_ret + intra_ret) * np.sqrt(252),
-            "target_gap_dir": (gap_ret >= 0).astype(int),
-            "feat_us_sp500_ret": us_ret,
-            "feat_us_nasdaq_ret": us_ret * 1.2 + np.random.normal(0, 0.004, n),
-            "feat_us_vix_level": us_vix,
-            "feat_us_vix_change": np.diff(us_vix, prepend=us_vix[0]),
-            "feat_asia_nikkei_ret": nikkei_ret,
-            "feat_overnight_brent_ret": brent_ret,
-            "feat_overnight_sp_fut_ret": us_ret * 0.2 + np.random.normal(0, 0.003, n),
-            "feat_overnight_usdnok_ret": -0.2 * brent_ret + np.random.normal(0, 0.004, n),
-            "feat_inter_us_nikkei_confirm": ((us_ret > 0) == (nikkei_ret > 0)).astype(int),
-            "regime_vix_high": (us_vix >= 25).astype(int),
-            "feat_ctrl_us_holiday": np.zeros(n, dtype=int),
-            "feat_ctrl_dst_divergence": np.zeros(n, dtype=int)
-        })
-        source_type = "Simulated Benchmark Data (Synthesized for Testing)"
-        
-    # Categorize Schema Dynamically
-    cols = list(df.columns)
-    target_cols = [c for c in cols if c.startswith("target_")]
-    if not target_cols:
-        target_cols = [c for c in cols if "ret" in c or "vol" in c]
-        
-    feature_cols = [c for c in cols if c.startswith("feat_") or c.startswith("regime_")]
-    if not feature_cols:
-        feature_cols = [c for c in cols if c not in target_cols and c != "date"]
-        
-    feature_blocks = {
-        "OBX / Domestic": [c for c in feature_cols if "obx" in c or "local" in c],
-        "US Session": [c for c in feature_cols if "us" in c or "vix" in c or "sp" in c or "nasdaq" in c],
-        "Asian Session": [c for c in feature_cols if "asia" in c or "nikkei" in c or "hsi" in c],
-        "Overnight Commodities/FX": [c for c in feature_cols if "overnight" in c or "brent" in c or "usdnok" in c or "fut" in c],
-        "Interactions & Regimes": [c for c in feature_cols if "inter" in c or "regime" in c or "ctrl" in c]
-    }
-    # Uncategorized leftovers
-    categorized = set(sum(feature_blocks.values(), []))
-    other_feats = [c for c in feature_cols if c not in categorized]
-    if other_feats:
-        feature_blocks["Other Signals"] = other_feats
-        
-    return df, source_type, target_cols, feature_blocks
+            pass
+        finally:
+            if con is not None:
+                con.close()
+
+    if pq_path.exists():
+        df = pd.read_parquet(pq_path)
+        if "date" not in df.columns:
+            df.insert(0, "date", pd.to_datetime(df.index).tz_localize(None))
+        df["date"] = pd.to_datetime(df["date"])
+        return df.sort_values("date").reset_index(drop=True), f"Parquet ({pq_path.name})"
+
+    return pd.DataFrame(), "Missing"
 
 
-# -----------------------------------------------------------------------------
-# 4. Statistical & Econometric Engines (HAC, Memmel, Pesaran-Timmermann)
-# -----------------------------------------------------------------------------
-def diebold_mariano_test(loss_a: np.ndarray, loss_b: np.ndarray, max_lag: int = 5):
-    d = loss_a - loss_b
-    n = len(d)
-    if n < 10:
-        return 0.0, 1.0
-    mean_d = np.mean(d)
-    # Newey-West HAC variance estimator
-    gamma0 = np.var(d, ddof=1)
-    gamma_sum = 0.0
-    for l in range(1, max_lag + 1):
-        w = 1.0 - (l / (max_lag + 1.0))
-        cov = np.cov(d[l:], d[:-l])[0, 1] if len(d[l:]) > 1 else 0.0
-        gamma_sum += 2.0 * w * cov
-    hac_var = (gamma0 + gamma_sum) / n
-    if hac_var <= 1e-12:
-        return 0.0, 1.0
-    dm_stat = mean_d / np.sqrt(hac_var)
-    p_val = 2.0 * (1.0 - stats.norm.cdf(abs(dm_stat)))
-    return float(dm_stat), float(p_val)
+def run_walk_forward(
+    df: pd.DataFrame,
+    target_col: str,
+    features: list[str],
+    rolling: bool = True,
+    train_days: int = 1260,
+    step_days: int = 21,
+    alpha: float = 10.0,
+    cost_bps: float = 5.0,
+    threshold_sigma: float = 0.25,
+) -> pd.DataFrame:
+    valid_cols = [c for c in features if c in df.columns]
+    work = df[["date", target_col] + valid_cols].dropna(subset=[target_col]).reset_index(drop=True)
+    n = len(work)
+    if n <= train_days + step_days:
+        return pd.DataFrame()
+
+    y = work[target_col].values.astype(float)
+    X_all = work[valid_cols].fillna(0.0).values.astype(float) if valid_cols else None
+
+    preds = np.zeros(n)
+    tr_stds = np.zeros(n)
+    for start in range(train_days, n, step_days):
+        end = min(start + step_days, n)
+        tr_start = (start - train_days) if rolling else 0
+        y_tr = y[tr_start:start]
+
+        if not valid_cols:
+            preds[start:end] = 0.0
+            tr_stds[start:end] = float(np.std(y_tr, ddof=1))
+        else:
+            X_tr = X_all[tr_start:start]
+            X_te = X_all[start:end]
+            mu = np.mean(X_tr, axis=0)
+            sd = np.std(X_tr, axis=0)
+            sd[sd < 1e-12] = 1.0
+            X_tr_s = (X_tr - mu) / sd
+            X_te_s = (X_te - mu) / sd
+            m = Ridge(alpha=alpha)
+            m.fit(X_tr_s, y_tr)
+            preds[start:end] = m.predict(X_te_s)
+            tr_stds[start:end] = float(np.std(m.predict(X_tr_s), ddof=1))
+
+    oos = work.iloc[train_days:].copy().reset_index(drop=True)
+    oos["actual"] = y[train_days:]
+    oos["predicted"] = preds[train_days:]
+    thresh = tr_stds[train_days:] * threshold_sigma
+    oos["position"] = np.where(oos["predicted"] > thresh, 1.0, np.where(oos["predicted"] < -thresh, -1.0, 0.0))
+    oos["turnover"] = np.abs(np.diff(oos["position"].values, prepend=0.0))
+    oos["net_ret"] = oos["position"] * oos["actual"] - oos["turnover"] * (cost_bps / 10000.0)
+    oos["cum_strat"] = (1.0 + oos["net_ret"]).cumprod() - 1.0
+    oos["cum_bench"] = (1.0 + oos["actual"]).cumprod() - 1.0
+    return oos
 
 
-def memmel_sharpe_test(ret_a: np.ndarray, ret_b: np.ndarray):
-    n = len(ret_a)
-    if n < 10:
-        return 0.0, 1.0
-    mu_a, mu_b = np.mean(ret_a), np.mean(ret_b)
-    s_a, s_b = np.std(ret_a, ddof=1), np.std(ret_b, ddof=1)
-    if s_a <= 1e-8 or s_b <= 1e-8:
-        return 0.0, 1.0
-    rho = np.corrcoef(ret_a, ret_b)[0, 1]
-    sr_a = mu_a / s_a
-    sr_b = mu_b / s_b
-    var_diff = (1.0 / n) * (2.0 - 2.0 * rho + 0.5 * (sr_a**2 + sr_b**2 - 2.0 * sr_a * sr_b * (rho**2)))
-    if var_diff <= 1e-12:
-        return 0.0, 1.0
-    z_stat = (sr_b - sr_a) / np.sqrt(var_diff)
-    p_val = 2.0 * (1.0 - stats.norm.cdf(abs(z_stat)))
-    return float(z_stat), float(p_val)
+def build_excel_tearsheet(res: pd.DataFrame, root: Path, model_label: str, cost_bps: float) -> bytes:
+    buf = io.BytesIO()
+    ann_ret = res["net_ret"].mean() * ANNUALIZATION_FACTOR
+    ann_vol = res["net_ret"].std(ddof=1) * np.sqrt(ANNUALIZATION_FACTOR)
+    sharpe = ann_ret / ann_vol if ann_vol > 1e-12 else 0.0
+    eq = 1.0 + res["cum_strat"]
+    max_dd = ((eq - eq.cummax()) / eq.cummax()).min()
+
+    with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+        pd.DataFrame([
+            {"Metric": "Model Tier", "Value": model_label},
+            {"Metric": "Annualized Net Return", "Value": f"{ann_ret * 100:.2f}%"},
+            {"Metric": "Annualized Net Volatility", "Value": f"{ann_vol * 100:.2f}%"},
+            {"Metric": "Net Sharpe Ratio", "Value": f"{sharpe:.2f}"},
+            {"Metric": "Max Drawdown", "Value": f"{max_dd * 100:.2f}%"},
+            {"Metric": "Transaction Cost (bps)", "Value": f"{cost_bps:.1f}"},
+            {"Metric": "OOS Trading Days", "Value": len(res)},
+        ]).to_excel(writer, sheet_name="Executive_Summary", index=False)
+
+        for sheet, rel in [
+            ("AB_Hypothesis_Tests", "07_backtest/hypothesis_testing_ab_results.csv"),
+            ("Feature_Ablation", "07_backtest/feature_block_ablation_results.csv"),
+            ("Tax_Ledger", "07_backtest/tax_ledger_summary.csv"),
+        ]:
+            p = root / rel
+            if p.exists():
+                pd.read_csv(p).to_excel(writer, sheet_name=sheet, index=False)
+
+        res[["date", "actual", "predicted", "position", "turnover", "net_ret", "cum_strat", "cum_bench"]].to_excel(
+            writer, sheet_name="Daily_Trades", index=False
+        )
+    return buf.getvalue()
 
 
-def pesaran_timmermann_test(y_true: np.ndarray, y_pred: np.ndarray):
-    n = len(y_true)
-    if n < 10:
-        return 0.0, 1.0
-    y_sign = (y_true > 0).astype(int)
-    p_sign = (y_pred > 0).astype(int)
-    p_hat = np.mean(y_sign == p_sign)
-    p_y = np.mean(y_sign)
-    p_f = np.mean(p_sign)
-    p_star = p_y * p_f + (1 - p_y) * (1 - p_f)
-    var_p = (p_star * (1 - p_star)) / n
-    if var_p <= 1e-12:
-        return 0.0, 1.0
-    pt_stat = (p_hat - p_star) / np.sqrt(var_p)
-    p_val = 1.0 - stats.norm.cdf(pt_stat)
-    return float(pt_stat), float(p_val)
+def render_app() -> None:
+    st.set_page_config(page_title="OBX25 Global Spillover Cockpit", page_icon="🦅", layout="wide")
 
+    st.sidebar.title("🦅 OBX25 Hedge Fund Cockpit")
+    st.sidebar.caption("Strict <= 08:45 CET · 25-Constituent Basket · 7-Agent CIO")
 
-# -----------------------------------------------------------------------------
-# 5. Sidebar: Project Controls & Global Hyperparameters
-# -----------------------------------------------------------------------------
-st.sidebar.title("🦅 OBX Hedge Fund Cockpit")
-st.sidebar.caption("24-Hour Global Spillover Quantitative Strategy")
-
-default_root = resolve_project_root()
-project_root_str = st.sidebar.text_input(
-    "📁 Project Directory Root",
-    value=str(default_root),
-    help="Rotkatalogen for prosjektet. Systemet leter automatisk etter '05_features/feature_matrix_daily.parquet' og 'obx_spillovers.duckdb'."
-)
-
-# Load data dynamically
-df_full, data_source_label, detected_targets, detected_feature_blocks = load_and_introspect_data(project_root_str)
-
-st.sidebar.markdown(f"**Data Engine:** `{data_source_label}`")
-
-# Freshness Badge
-if "date" in df_full.columns:
-    max_d = pd.to_datetime(df_full["date"]).max()
-    today = datetime.datetime.now()
-    days_old = (today - max_d).days
-    if days_old <= 3:
-        st.sidebar.markdown(f'<span class="badge-live">● LIVE ({max_d.strftime("%Y-%m-%d")})</span>', unsafe_allow_html=True)
-    else:
-        st.sidebar.markdown(f'<span class="badge-stale">● FORSINKELSE ({days_old} dager gammel: {max_d.strftime("%Y-%m-%d")})</span>', unsafe_allow_html=True)
-
-st.sidebar.markdown("---")
-st.sidebar.subheader("⚙️ Global Modellkonfigurasjon")
-
-# Dynamic Date Filtering
-min_calendar = pd.to_datetime(df_full["date"]).min().date()
-max_calendar = pd.to_datetime(df_full["date"]).max().date()
-start_date, end_date = st.sidebar.date_input(
-    "Kalenderperiode for evaluering",
-    value=(min_calendar, max_calendar),
-    min_value=min_calendar,
-    max_value=max_calendar,
-    help="Definerer den totale tidshorisonten for innlesing og walk-forward evaluering."
-)
-
-# Target Selector
-selected_target = st.sidebar.selectbox(
-    "🎯 Primært Prediksjonsmål",
-    options=detected_targets,
-    index=0 if detected_targets else 0,
-    help=(
-        "Velg utfallsvariabel som skal predikeres:\n"
-        "• target_basket_gap_ret: Åpningsgap for de 25 OBX-aksjene (reneste test av nattens globale informasjon).\n"
-        "• target_intraday_ret: Avkastning fra børsåpning (09:00) til steng (16:25) for testing av momentum/reversering.\n"
-        "• target_cc_ret: Total daglig avkastning fra gårsdagens steng til dagens steng."
+    root_str = st.sidebar.text_input(
+        "Project Root",
+        value=str(resolve_project_root()),
+        help="Root folder containing 01_reference..07_backtest and obx_spillovers.duckdb.",
     )
-)
+    root = Path(root_str)
+    df, source_label = load_feature_data(root)
+    if df.empty:
+        st.error(f"No feature matrix found in {root}. Run `update_pipeline.py` first.")
+        return
 
-# Walk-forward Window Settings
-st.sidebar.markdown("### 🔄 Walk-Forward Vinduer")
-window_type = st.sidebar.radio(
-    "Vindustype",
-    options=["Rullende (Rolling Window)", "Ekspanderende (Expanding Window)"],
-    index=0,
-    help="Rullende vindu forkaster observasjoner eldre enn vindusstørrelsen for å tilpasse seg strukturelle skift. Ekspanderende beholder all historikk."
-)
+    max_d = pd.to_datetime(df["date"]).max()
+    st.sidebar.metric("Data Source", source_label, help="Lock-free DuckDB read_only with Parquet fallback.")
+    st.sidebar.metric("Trading Days", f"{len(df):,}", f"Latest: {max_d.strftime('%Y-%m-%d')}")
 
-train_window_days = st.sidebar.slider(
-    "Treningsvindu (Handelsdager)",
-    min_value=252,
-    max_value=2520,
-    value=1260,
-    step=126,
-    help="1 260 dager = 5 år med historikk. Minimum 252 dager (1 år) kreves for stabil kovariansmatrise."
-)
+    st.sidebar.divider()
+    target_cols = [c for c in ["target_basket_gap_ret", "target_basket_intraday_ret", "target_basket_cc_ret", "target_gap_ret", "target_intraday_ret"] if c in df.columns]
+    selected_target = st.sidebar.selectbox(
+        "Primary Target",
+        options=target_cols,
+        index=0,
+        help="target_basket_gap_ret captures true 09:00 Oslo auction gaps across all 25 constituents.",
+    )
+    rolling_mode = st.sidebar.radio("Window Mode", ["Rolling 5Y", "Expanding"], index=0, help="Rolling adapts to structural shifts; Expanding retains full history.") == "Rolling 5Y"
+    train_days = st.sidebar.slider("Training Window (Days)", 504, 2016, 1260, 126, help="1,260 trading days = 5 years.")
+    cost_bps = st.sidebar.slider("Transaction Cost (bps)", 0.0, 20.0, 5.0, 0.5, help="One-way cost deducted per unit of turnover.")
+    threshold_sigma = st.sidebar.slider("Conviction Band (θ × σ_pred)", 0.0, 1.0, 0.25, 0.05, help="No-trade band using strictly trailing training prediction dispersion.")
+    l2_alpha = st.sidebar.slider("Ridge Penalty (λ)", 0.1, 200.0, 10.0, 5.0, help="L2 shrinkage applied to standardized predictors.")
 
-refit_step_days = st.sidebar.select_slider(
-    "Refit-frekvens (Hvor ofte modellen re-trenes)",
-    options=[1, 5, 21, 63],
-    value=21,
-    help="21 dager = Månedlig re-estimering av Ridge-vekter. 1 dag = Daglig re-trening (mer beregningskrevende)."
-)
+    tab_data, tab_wf, tab_ab, tab_vol, tab_agents, tab_export = st.tabs([
+        "📊 Data & Diagnostics",
+        "🚀 Walk-Forward Modeling",
+        "🔬 A/B Hypothesis Testing",
+        "📉 Volatility (GARCH-X) & Ablation",
+        "🤖 Agent Control Room",
+        "📑 Excel Tear-Sheet Export",
+    ])
 
-# Trading Frictions & Thresholds
-st.sidebar.markdown("### 💸 Friksjon & Signalbånd")
-cost_bps = st.sidebar.slider(
-    "Transaksjonskostnad per omsetning (bps)",
-    min_value=0.0,
-    max_value=25.0,
-    value=5.0,
-    step=0.5,
-    help="5 bps (0,05 %) inkluderer meglerkurtasje, auksjonsgebyr og spread-slippage. En full omsetning (fra 0 til 1) koster dette beløpet."
-)
+    # TAB 1: DATA & DIAGNOSTICS
+    with tab_data:
+        st.subheader("Data Architecture, Chronology & Factor Correlations")
+        with st.expander("ℹ️ How to interpret Data & Diagnostics + Visual Explainers", expanded=False):
+            st.markdown(
+                "- **24h Relay Race (`<= 08:45 CET`)**: US closes `22:00 CET` -> Tokyo Nikkei closes `06:00 UTC` -> Brent/FX frozen `08:45 CET` -> Oslo auction uncrosses `09:00 CET`.\n"
+                "- **Theater Ticket Counter (Opening Auction)**: Single `09:00` clearing price eliminates continuous bid-ask bounce.\n"
+                "- **Two Tax Buckets (*Fritaksmetoden*)**: Physical OBX shares compound at `0%` tax inside an AS; `OBXF` hedges sit in the `22%` corporate bucket."
+            )
 
-threshold_sigma = st.sidebar.slider(
-    "Signal-terskel (θ × σ_pred)",
-    min_value=0.0,
-    max_value=1.5,
-    value=0.4,
-    step=0.05,
-    help="Dødbånd for signal: Modellen tar kun posisjon hvis den predikerte avkastningen er større enn θ ganger standardavviket til prediksjonene. Hindrer overtrading."
-)
+        preview_cols = [c for c in ["date", "target_basket_gap_ret", "target_basket_intraday_ret", "feat_us_sp500_ret_1d", "feat_asia_nikkei_ret", "feat_com_brent_ret_1d", "feat_us_vix_level", "feat_ctrl_dst_divergence", "feat_ctrl_us_holiday"] if c in df.columns]
+        st.dataframe(df[preview_cols].tail(8).sort_values("date", ascending=False), width="stretch", hide_index=True)
 
-l2_penalty = st.sidebar.slider(
-    "Ridge Regularisering (L2 Penalty λ)",
-    min_value=0.1,
-    max_value=100.0,
-    value=10.0,
-    step=1.0,
-    help="Krymper koeffisientene mot null for å motvirke overtilpasning på multikollineære globale faktorer."
-)
-
-# Filter Dataframe to selected dates
-mask_date = (pd.to_datetime(df_full["date"]).dt.date >= start_date) & (pd.to_datetime(df_full["date"]).dt.date <= end_date)
-df = df_full.loc[mask_date].reset_index(drop=True)
-
-
-# -----------------------------------------------------------------------------
-# 6. Main Navigation Tabs
-# -----------------------------------------------------------------------------
-tab_data, tab_wf, tab_ab, tab_vol, tab_export = st.tabs([
-    "📊 Data & Diagnostikk",
-    "🚀 Walk-Forward Modellering",
-    "🔬 A/B Hypotesetesting",
-    "📉 Volatilitet (GARCH-X) & Ablasjon",
-    "📑 Institusjonell Rapport & Eksport"
-])
-
-
-# =============================================================================
-# TAB 1: Data & Diagnostics
-# =============================================================================
-with tab_data:
-    st.header("📊 Datagrunnlag & Kronologiske Innsyn")
-    
-    st.markdown("""
-    <div class="explainer-box">
-    <b>💡 Hvorfor er dette viktig?</b> For å tjene penger på 24-timers markedssmitte uten selvbedrag, må all global informasjon 
-    fryses <b>før</b> Oslo Børs åpner (senest kl. 08:45 CET). Nedenfor kan du inspisere de innleste variablene, sjekke datakvalitet, 
-    og se hvordan globale faktorer korrelerer med Oslo Børs sitt åpningsgap.
-    </div>
-    """, unsafe_allow_html=True)
-    
-    # KPI Row
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        st.metric(
-            label="Total Observasjoner",
-            value=f"{len(df):,}",
-            help="Antall Oslo-handelsdager i det valgte kalenderintervallet."
-        )
-    with c2:
-        st.metric(
-            label="Detekterte Features",
-            value=len(sum(detected_feature_blocks.values(), [])),
-            help="Antall prediktorer frosset senest kl. 08:45 CET."
-        )
-    with c3:
-        st.metric(
-            label="Nullverdier / NaN",
-            value=int(df.isna().sum().sum()),
-            help="Må være nøyaktig 0 for et revisjonssikkert datasett."
-        )
-    with c4:
-        st.metric(
-            label="Tidshorisont",
-            value=f"{df['date'].min().strftime('%Y')} – {df['date'].max().strftime('%Y')}",
-            help="Spenn i år for observasjonsperioden."
-        )
-        
-    st.markdown("---")
-    
-    # Feature Block Inspector
-    st.subheader("🧩 Dynamiske Feature-Blokker")
-    with st.expander("Vis og velg feature-kategorier", expanded=True):
-        fb_cols = st.columns(len(detected_feature_blocks))
-        selected_blocks = {}
-        for idx, (b_name, b_feats) in enumerate(detected_feature_blocks.items()):
-            with fb_cols[idx % len(fb_cols)]:
-                st.markdown(f"**{b_name}** ({len(b_feats)})")
-                selected_blocks[b_name] = st.checkbox(
-                    f"Inkluder {b_name}",
-                    value=True,
-                    key=f"fb_chk_{b_name}",
-                    help=f"Aktiverer/deaktiverer {len(b_feats)} variabler tilhørende {b_name}."
-                )
-                with st.expander(f"Se kolonner ({len(b_feats)})"):
-                    for feat in b_feats:
-                        st.caption(f"• `{feat}`")
-
-    # Interactive Correlation Heatmap with Target
-    st.subheader("🔥 Korrelasjon mot Primært Target")
-    all_active_features = []
-    for b_name, is_act in selected_blocks.items():
-        if is_act:
-            all_active_features.extend(detected_feature_blocks[b_name])
-            
-    if all_active_features and selected_target in df.columns:
-        corrs = df[all_active_features].apply(lambda s: s.corr(df[selected_target])).dropna().sort_values(ascending=False)
-        
+        m5_cols = [c for c in MODEL_LADDER["M5_Full_Interactions"] if c in df.columns]
+        corrs = df[m5_cols].apply(lambda s: s.corr(df[selected_target])).dropna().sort_values()
         fig_corr = go.Figure(go.Bar(
             x=corrs.values,
             y=corrs.index,
-            orientation='h',
-            marker=dict(
-                color=corrs.values,
-                colorscale='Blues',
-                showscale=True
-            ),
-            hovertemplate="<b>Feature:</b> %{y}<br><b>Korrelasjon mot target:</b> %{x:.4f}<extra></extra>"
+            orientation="h",
+            marker=dict(color="#2b5c8f"),
+            hovertemplate="<b>%{y}</b>: %{x:+.4f}<extra></extra>",
         ))
-        fig_corr.update_layout(
-            title=f"Lineær Korrelasjon mot {selected_target}",
-            xaxis_title="Pearson Korrelasjonskoeffisient",
-            yaxis_title="Feature",
-            height=max(400, len(corrs) * 18),
-            margin=dict(l=150, r=20, t=40, b=40)
-        )
-        st.plotly_chart(fig_corr, use_container_width=True)
-    else:
-        st.warning("Ingen features eller target valgt.")
+        fig_corr.update_layout(title=f"Lead-Lag Pearson Correlation vs. {selected_target}", height=max(420, len(corrs) * 18), margin=dict(l=220, r=20, t=40, b=30))
+        st.plotly_chart(fig_corr, width="stretch")
 
+    # TAB 2: WALK-FORWARD MODELING
+    with tab_wf:
+        st.subheader("Point-in-Time Walk-Forward Strategy Simulator")
+        with st.expander("ℹ️ Zero Look-Ahead Protocol & Pre-Open Auction Sizing", expanded=False):
+            st.markdown(
+                "- Standardization (`z-score`), Ridge fitting, and conviction band (`θ × σ_pred`) are computed strictly inside each training window.\n"
+                "- Opening-gap backtests measure overnight information value (`Open_t / Close_{t-1}`); live `08:45 CET` execution applies forecasts to auction limit pricing and proxy hedges."
+            )
 
-# =============================================================================
-# TAB 2: Walk-Forward Modeling
-# =============================================================================
-with tab_wf:
-    st.header("🚀 Walk-Forward Modellering & Strategi-Simulator")
-    
-    st.markdown("""
-    <div class="explainer-box">
-    <b>💡 Hva er Walk-Forward?</b> Modellen trener <i>kun</i> på historiske dager frem til dag <i>t</i>, og genererer en 
-    prediksjon for dag <i>t+1</i> som den aldri har sett før. Dette simulerer nøyaktig hvordan en hedgefondforvalter må ta 
-    avgjørelser hver morgen kl. 08:45 CET, helt uten etterpåklokskap (look-ahead bias).
-    </div>
-    """, unsafe_allow_html=True)
-    
-    # Preset Model Ladders or Custom
-    model_mode = st.radio(
-        "Modellkonfigurasjon",
-        options=["Standard Forskningsstige (M0 – M5)", "Interaktiv / Tilpasset Feature-Utvalg"],
-        index=0,
-        horizontal=True,
-        help="Velg mellom de standardiserte akademiske modelltrinnene eller plukk egne features fritt."
-    )
-    
-    features_to_use = []
-    model_name_label = ""
-    
-    if model_mode.startswith("Standard"):
-        tier = st.selectbox(
-            "Velg Modelltrinn i Stigen",
-            options=[
-                "M0: Naiv / Uten prediktorer (Baseline)",
-                "M1: Kun OBX / Innenlandske faktorer",
-                "M2: M1 + Fullført USA-sesjon (S&P, Nasdaq, VIX, Renter)",
-                "M3: M2 + Tokyo Nikkei 225 Sesjon",
-                "M4: M3 + Overnight Råvarer (Brent), Valuta & Futures",
-                "M5: M4 + Interaksjonsledd, Bekreftelser & Stress-regimer"
-            ],
-            index=5,
-            help="M0 til M5 utvider gradvis informasjonsmengden for å teste hva hvert ledd bidrar med."
-        )
-        model_name_label = tier.split(":")[0]
-        if "M0" in tier:
-            features_to_use = []
-        elif "M1" in tier:
-            features_to_use = detected_feature_blocks.get("OBX / Domestic", [])
-        elif "M2" in tier:
-            features_to_use = detected_feature_blocks.get("OBX / Domestic", []) + detected_feature_blocks.get("US Session", [])
-        elif "M3" in tier:
-            features_to_use = detected_feature_blocks.get("OBX / Domestic", []) + detected_feature_blocks.get("US Session", []) + detected_feature_blocks.get("Asian Session", [])
-        elif "M4" in tier:
-            features_to_use = (detected_feature_blocks.get("OBX / Domestic", []) + 
-                               detected_feature_blocks.get("US Session", []) + 
-                               detected_feature_blocks.get("Asian Session", []) + 
-                               detected_feature_blocks.get("Overnight Commodities/FX", []))
-        elif "M5" in tier:
-            features_to_use = sum(detected_feature_blocks.values(), [])
-    else:
-        model_name_label = "Custom_Model"
-        features_to_use = st.multiselect(
-            "Plukk forklaringsvariabler manuelt",
-            options=sum(detected_feature_blocks.values(), []),
-            default=sum(detected_feature_blocks.values(), [])[:10],
-            help="Velg fritt hvilke variabler som skal mates inn i Ridge-modellen."
-        )
-        
-    st.info(f"Modell **{model_name_label}** er konfigurert med **{len(features_to_use)}** aktive prediktorer.")
-    
-    # Execute Walk-Forward Button
-    if st.button("🚀 Kjør Walk-Forward Simulering", type="primary", use_container_width=True):
-        if len(df) <= train_window_days:
-            st.error(f"Datasettet har {len(df)} rader, men treningsvinduet krever {train_window_days}. Reduser treningsvinduet i sidebaren.")
+        tier_choice = st.selectbox("Model Ladder Tier (Strict <= 08:45 CET)", list(MODEL_LADDER.keys()), index=4, help="M4_Plus_Overnight is the empirically optimal parsimonious tier.")
+        if st.button("▶️ Run Walk-Forward Simulation", type="primary"):
+            res = run_walk_forward(
+                df, selected_target, MODEL_LADDER[tier_choice],
+                rolling=rolling_mode, train_days=train_days, alpha=l2_alpha,
+                cost_bps=cost_bps, threshold_sigma=threshold_sigma,
+            )
+            st.session_state["wf_res"] = res
+            st.session_state["wf_tier"] = tier_choice
+
+        if "wf_res" in st.session_state and not st.session_state["wf_res"].empty:
+            res = st.session_state["wf_res"]
+            ann_r = res["net_ret"].mean() * ANNUALIZATION_FACTOR
+            ann_v = res["net_ret"].std(ddof=1) * np.sqrt(ANNUALIZATION_FACTOR)
+            sr = ann_r / ann_v if ann_v > 1e-12 else 0.0
+            b_sr = (res["actual"].mean() / (res["actual"].std(ddof=1) + 1e-12)) * np.sqrt(ANNUALIZATION_FACTOR)
+            eq = 1.0 + res["cum_strat"]
+            mdd = ((eq - eq.cummax()) / eq.cummax()).min()
+            hit = float((res["actual"] > 0).eq(res["predicted"] > 0).mean())
+
+            k = st.columns(6)
+            k[0].metric("Net Ann. Return", f"{ann_r * 100:.2f}%", help="Annualized mean net return after costs.")
+            k[1].metric("Net Sharpe", f"{sr:.2f}", help="Annualized net Sharpe ratio.")
+            k[2].metric("Max Drawdown", f"{mdd * 100:.2f}%", help="Worst peak-to-trough equity decline.")
+            k[3].metric("Hit Rate", f"{hit * 100:.1f}%", help="Directional sign accuracy.")
+            k[4].metric("Benchmark Sharpe", f"{b_sr:.2f}", help="Passive aligned target Sharpe.")
+            k[5].metric("Turnover", f"{res['turnover'].sum():.0f}", help="Cumulative position transitions.")
+
+            fig_eq = go.Figure()
+            fig_eq.add_trace(go.Scatter(x=res["date"], y=res["cum_strat"] * 100, name=f"{st.session_state['wf_tier']} (Net)", line=dict(color="#2b5c8f", width=2.2)))
+            fig_eq.add_trace(go.Scatter(x=res["date"], y=res["cum_bench"] * 100, name="Aligned Benchmark", line=dict(color="#7f8c8d", width=1.4, dash="dot")))
+            fig_eq.update_layout(title="Cumulative Out-of-Sample Return (%)", hovermode="x unified", height=420)
+            st.plotly_chart(fig_eq, width="stretch")
+
+    # TAB 3: A/B HYPOTHESIS TESTING (100% LIVE COMPUTATION)
+    with tab_ab:
+        st.subheader("Live Econometric A/B Hypothesis Testing")
+        with st.expander("ℹ️ Diebold-Mariano (HAC), Jobson-Korkie Memmel & Pesaran-Timmermann", expanded=False):
+            st.markdown(
+                "- Computes exact live statistics directly on out-of-sample walk-forward series (zero synthetic or hardcoded numbers).\n"
+                "- **DM > 0** ($p < 0.05$): Challenger has significantly lower squared forecast error.\n"
+                "- **Memmel z > 0** ($p < 0.05$): Challenger achieves significantly higher net Sharpe ratio."
+            )
+
+        ca, cb = st.columns(2)
+        base_t = ca.selectbox("Baseline Model (A)", list(MODEL_LADDER.keys()), index=2, help="Benchmark model (e.g., M2_Plus_US).")
+        chal_t = cb.selectbox("Challenger Model (B)", list(MODEL_LADDER.keys()), index=4, help="Challenger model (e.g., M4_Plus_Overnight).")
+
+        if st.button("🧪 Run Live A/B Tests", type="primary"):
+            res_a = run_walk_forward(df, selected_target, MODEL_LADDER[base_t], rolling=rolling_mode, train_days=train_days, alpha=l2_alpha, cost_bps=cost_bps, threshold_sigma=threshold_sigma)
+            res_b = run_walk_forward(df, selected_target, MODEL_LADDER[chal_t], rolling=rolling_mode, train_days=train_days, alpha=l2_alpha, cost_bps=cost_bps, threshold_sigma=threshold_sigma)
+            dm_s, dm_p = diebold_mariano_test(res_b["actual"].values, res_a["predicted"].values, res_b["predicted"].values)
+            jk_z, jk_p, sr_b, sr_a = jobson_korkie_memmel_test(res_b["net_ret"].values, res_a["net_ret"].values)
+            pt_s, pt_p, hit_b = pesaran_timmermann_test(res_b["actual"].values, res_b["predicted"].values)
+
+            m = st.columns(3)
+            m[0].metric("Diebold-Mariano (HAC)", f"{dm_s:+.3f}", f"p = {dm_p:.4f}", help="Positive => Challenger has lower MSE.")
+            m[1].metric("Memmel Sharpe z-stat", f"{jk_z:+.3f}", f"SR {sr_b:.2f} vs {sr_a:.2f} (p={jk_p:.4f})", help="Tests H0: Sharpe_B == Sharpe_A.")
+            m[2].metric("Pesaran-Timmermann", f"{pt_s:+.3f}", f"Hit {hit_b*100:.1f}% (p={pt_p:.4f})", help="Directional timing skill test.")
+
+        ab_csv = root / "07_backtest" / "hypothesis_testing_ab_results.csv"
+        if ab_csv.exists():
+            st.markdown("#### Pre-Computed Batch A/B Benchmark Table (`07_backtest/hypothesis_testing_ab_results.csv`)")
+            st.dataframe(pd.read_csv(ab_csv), width="stretch", hide_index=True)
+
+    # TAB 4: VOLATILITY, MULTI-TARGET, STL/SARIMAX & ABLATION
+    with tab_vol:
+        st.subheader("GARCH-X(1,1) Volatility, SARIMAX Waterfall & Feature Ablation")
+        for title, rel in [
+            ("1. GARCH(1,1) vs. GARCH-X(1,1) Out-of-Sample Volatility", "07_backtest/garch_x_volatility_summary.csv"),
+            ("2. Multi-Target Semi-Strong Efficiency (Basket vs. Yahoo OBX.OL)", "07_backtest/multi_target_efficiency_summary.csv"),
+            ("3. Systematic Feature Block Ablation (@ 5 bps)", "07_backtest/feature_block_ablation_results.csv"),
+            ("4. SARIMA vs. SARIMAX Global Spillover Check", "04_diagnostics/sarimax_vs_sarima_summary.csv"),
+            ("5. Latest Pre-Open SARIMAX Waterfall Attribution (bps)", "04_diagnostics/latest_waterfall_attribution.csv"),
+        ]:
+            p = root / rel
+            if p.exists():
+                st.markdown(f"#### {title}")
+                st.dataframe(pd.read_csv(p), width="stretch", hide_index=True)
+
+    # TAB 5: AGENT CONTROL ROOM
+    with tab_agents:
+        st.subheader("🤖 OBX25 7-Agent Committee Control Room (SIMULATION=True)")
+        halt_file = root / "HALT.lock"
+        hc1, hc2, hc3 = st.columns([1, 1, 2])
+        agent_tier = hc1.selectbox("CIO Model Tier", ["M4_Plus_Overnight", "M5_Full_Interactions"], index=0)
+        live_nw = hc2.checkbox("Scan Live Newsweb", value=False, help="Queries Oslo Børs Newsweb API (<=8s timeout).")
+        if halt_file.exists():
+            if hc3.button("🟢 Disarm HALT.lock"):
+                halt_file.unlink(missing_ok=True)
+                st.rerun()
+            st.error("🚨 EMERGENCY HALT ACTIVE (`HALT.lock` present) — All orders forced to FLAT (0).")
         else:
-            with st.spinner("Kjører rullende walk-forward re-trening og friksjonsfradrag..."):
-                dates = pd.to_datetime(df["date"]).values
-                y_all = df[selected_target].values
-                
-                n_total = len(df)
-                preds = np.zeros(n_total)
-                positions = np.zeros(n_total)
-                
-                # Pre-scale features
-                if len(features_to_use) > 0:
-                    X_raw = df[features_to_use].values
-                else:
-                    X_raw = np.zeros((n_total, 1))
-                    
-                scaler = StandardScaler()
-                
-                # Fast vectorized Walk-Forward loop
-                current_train_end = train_window_days
-                model = Ridge(alpha=l2_penalty, fit_intercept=True)
-                
-                while current_train_end < n_total:
-                    eval_end = min(current_train_end + refit_step_days, n_total)
-                    
-                    train_start = 0 if "Ekspanderende" in window_type else (current_train_end - train_window_days)
-                    X_train = X_raw[train_start:current_train_end]
-                    y_train = y_all[train_start:current_train_end]
-                    
-                    X_eval = X_raw[current_train_end:eval_end]
-                    
-                    if len(features_to_use) > 0:
-                        X_train_scaled = scaler.fit_transform(X_train)
-                        X_eval_scaled = scaler.transform(X_eval)
-                        model.fit(X_train_scaled, y_train)
-                        preds[current_train_end:eval_end] = model.predict(X_eval_scaled)
-                    else:
-                        preds[current_train_end:eval_end] = 0.0 # Naive constant
-                        
-                    current_train_end = eval_end
-                    
-                # Out-of-Sample slice
-                oos_idx = np.arange(train_window_days, n_total)
-                y_oos = y_all[oos_idx]
-                p_oos = preds[oos_idx]
-                d_oos = dates[oos_idx]
-                
-                # Signal Generation with Threshold band
-                pred_std = np.std(p_oos) if np.std(p_oos) > 1e-8 else 1.0
-                thresh_val = threshold_sigma * pred_std
-                
-                raw_positions = np.where(p_oos > thresh_val, 1.0, np.where(p_oos < -thresh_val, -1.0, 0.0))
-                
-                # Turnover & Friction accounting
-                turnover = np.abs(np.diff(raw_positions, prepend=0.0))
-                cost_ratio = cost_bps / 10000.0
-                daily_costs = turnover * cost_ratio
-                
-                strategy_net_returns = raw_positions * y_oos - daily_costs
-                benchmark_returns = y_oos
-                
-                # Equity Curves
-                cum_strat = np.cumprod(1.0 + strategy_net_returns) - 1.0
-                cum_bench = np.cumprod(1.0 + benchmark_returns) - 1.0
-                
-                # Performance KPIs
-                ann_factor = 252.0
-                n_days = len(oos_idx)
-                years = n_days / ann_factor
-                
-                cagr_strat = (cum_strat[-1] + 1.0) ** (1.0 / max(years, 0.1)) - 1.0
-                cagr_bench = (cum_bench[-1] + 1.0) ** (1.0 / max(years, 0.1)) - 1.0
-                
-                vol_strat = np.std(strategy_net_returns, ddof=1) * np.sqrt(ann_factor)
-                vol_bench = np.std(benchmark_returns, ddof=1) * np.sqrt(ann_factor)
-                
-                sharpe_strat = (np.mean(strategy_net_returns) / (np.std(strategy_net_returns, ddof=1) + 1e-12)) * np.sqrt(ann_factor)
-                sharpe_bench = (np.mean(benchmark_returns) / (np.std(benchmark_returns, ddof=1) + 1e-12)) * np.sqrt(ann_factor)
-                
-                # Drawdowns
-                eq = cum_strat + 1.0
-                peaks = np.maximum.accumulate(eq)
-                dd = (eq - peaks) / peaks
-                max_dd = np.min(dd)
-                
-                win_rate = np.mean(strategy_net_returns[raw_positions != 0] > 0) if np.sum(raw_positions != 0) > 0 else 0.0
-                trade_count = int(np.sum(turnover > 0))
-                
-                # Store in session state for A/B Testing Tab
-                st.session_state["last_wf_res"] = {
-                    "model_name": model_name_label,
-                    "dates": d_oos,
-                    "y_oos": y_oos,
-                    "p_oos": p_oos,
-                    "net_ret": strategy_net_returns,
-                    "bench_ret": benchmark_returns,
-                    "cum_strat": cum_strat,
-                    "cum_bench": cum_bench,
-                    "sharpe": sharpe_strat,
-                    "cagr": cagr_strat,
-                    "max_dd": max_dd,
-                    "win_rate": win_rate,
-                    "trades": trade_count
-                }
-                
-    # Display Results if Available
-    if "last_wf_res" in st.session_state:
-        res = st.session_state["last_wf_res"]
-        st.success(f"Walk-Forward fullført for **{res['model_name']}**! Evaluert over {len(res['dates']):,} handelsdager out-of-sample.")
-        
-        # KPI Row
-        k1, k2, k3, k4, k5, k6 = st.columns(6)
-        with k1:
-            st.metric("Netto CAGR", f"{res['cagr']*100:.2f}%", help="Annualisert sammensatt avkastning fratrukket alle transaksjonskostnader.")
-        with k2:
-            st.metric("Netto Sharpe", f"{res['sharpe']:.2f}", help="Risikojustert avkastning annualisert. > 2.0 regnes som institusjonelt sterkt.")
-        with k3:
-            st.metric("Max Drawdown", f"{res['max_dd']*100:.2f}%", help="Største historiske verdifall fra topp til bunn.")
-        with k4:
-            st.metric("Win Rate", f"{res['win_rate']*100:.1f}%", help="Prosentandel av aktive handelsdager som ga positiv nettoavkastning.")
-        with k5:
-            st.metric("Benchmark Sharpe", f"{np.mean(res['bench_ret'])/np.std(res['bench_ret'])*np.sqrt(252):.2f}", help="Sharpe-ratio for passiv holding av åpningsgapet.")
-        with k6:
-            st.metric("Antall Handler", f"{res['trades']:,}", help="Totalt antall porteføljejusteringer (kjøp/salg).")
-            
-        # Plotly Cumulative Equity Curve with rich hover
-        fig_equity = go.Figure()
-        fig_equity.add_trace(go.Scatter(
-            x=res["dates"],
-            y=res["cum_strat"] * 100,
-            mode="lines",
-            name=f"Strategi Netto ({res['model_name']})",
-            line=dict(color="#0066cc", width=2.5),
-            hovertemplate="<b>Dato:</b> %{x|%Y-%m-%d}<br><b>Strategi Netto:</b> +%{y:.2f}%<extra></extra>"
-        ))
-        fig_equity.add_trace(go.Scatter(
-            x=res["dates"],
-            y=res["cum_bench"] * 100,
-            mode="lines",
-            name="Passiv Gap Benchmark",
-            line=dict(color="#888888", width=1.5, dash="dot"),
-            hovertemplate="<b>Dato:</b> %{x|%Y-%m-%d}<br><b>Passiv Gap:</b> %{y:.2f}%<extra></extra>"
-        ))
-        fig_equity.update_layout(
-            title="Kumulativ Avkastningskurve (Netto etter transaksjonskostnader)",
-            xaxis_title="Dato",
-            yaxis_title="Akkumulert Avkastning (%)",
-            hovermode="x unified",
-            height=480,
-            legend=dict(yanchor="top", y=0.99, xanchor="left", x=0.01)
+            if hc3.button("🚨 Arm HALT.lock Kill-Switch"):
+                halt_file.write_text("HALTED via Streamlit\n", encoding="utf-8")
+                st.rerun()
+
+        if st.button("⚡ Run Pre-Open 7-Agent Cycle", type="primary"):
+            from agents.newsweb_agent import NewswebAgent
+            from agents.orchestrator import run_preopen_cycle
+
+            items = NewswebAgent().fetch_live_newsweb_headlines() if live_nw else []
+            st.session_state["agent_pkt"] = run_preopen_cycle(root, simulation=True, model_tier=agent_tier, headlines=items)
+
+        if "agent_pkt" in st.session_state:
+            pkt = st.session_state["agent_pkt"]
+            cio = pkt["cio_decision"]
+            ac = st.columns(5)
+            ac[0].metric("Sentinel", "PASS" if pkt["sentinel"]["passed"] else "FAIL", pkt["sentinel"]["latest_feature_date"])
+            ac[1].metric("Regime", pkt["regime"]["tier"], f"VIX {pkt['regime']['vix_level']}")
+            ac[2].metric("Quant Forecast", f"{pkt['quant']['forecast_gap_bps']:+.1f} bps", f"Vol {pkt['quant']['garchx_daily_vol_pct']:.2f}%")
+            ac[3].metric("CIO Decision", cio["decision"], f"Exp {cio['portfolio_gross_exposure']:.2f}x")
+            ac[4].metric("Compliance", "APPROVED" if pkt["compliance"]["approved"] else "FLAT/VETO", f"{pkt['compliance']['final_leverage']:.2f}x")
+            st.info(cio["rationale_summary"])
+            if cio["basket_allocations"]:
+                st.dataframe(pd.DataFrame(cio["basket_allocations"]), width="stretch", hide_index=True)
+
+        for title, rel in [
+            ("Paper-Trade Blotter", "07_backtest/paper_trade_blotter.csv"),
+            ("Fritaksmetoden vs. Derivatives Tax Ledger", "07_backtest/tax_ledger_summary.csv"),
+            ("KS Covariate & 60d DM Drift Audit", "07_backtest/drift_audit_summary.csv"),
+        ]:
+            p = root / rel
+            if p.exists():
+                st.markdown(f"#### {title}")
+                st.dataframe(pd.read_csv(p).tail(15), width="stretch", hide_index=True)
+
+    # TAB 6: EXCEL TEAR-SHEET EXPORT
+    with tab_export:
+        st.subheader("📑 Audit-Ready Multi-Tab Excel Tear-Sheet")
+        res_for_xlsx = st.session_state.get("wf_res")
+        tier_for_xlsx = st.session_state.get("wf_tier", "M4_Plus_Overnight")
+        if res_for_xlsx is None or res_for_xlsx.empty:
+            res_for_xlsx = run_walk_forward(df, selected_target, MODEL_LADDER[tier_for_xlsx], rolling=rolling_mode, train_days=train_days, alpha=l2_alpha, cost_bps=cost_bps, threshold_sigma=threshold_sigma)
+        xlsx_bytes = build_excel_tearsheet(res_for_xlsx, root, tier_for_xlsx, cost_bps)
+        st.download_button(
+            label="📥 Download Institutional Excel Tear-Sheet (.xlsx)",
+            data=xlsx_bytes,
+            file_name=f"OBX25_Tearsheet_{datetime.date.today().strftime('%Y%m%d')}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            type="primary",
         )
-        st.plotly_chart(fig_equity, use_container_width=True)
 
 
-# =============================================================================
-# TAB 3: A/B Hypothesis Testing
-# =============================================================================
-with tab_ab:
-    st.header("🔬 A/B Hypotesetesting & Statistisk Verifikasjon")
-    
-    st.markdown("""
-    <div class="explainer-box">
-    <b>💡 Hvorfor hypotesetesting?</b> En strategi kan se fantastisk ut i en backtest bare på grunn av flaks eller datamining. 
-    Her kjører vi strenge statistiske tester (Diebold-Mariano og Memmel Sharpe) for å bevise om forbedringen fra ett modelltrinn 
-    til et annet har en <i>p-verdi under 0,05</i> (altså over 95 % statistisk sikkerhet mot tilfeldigheter).
-    </div>
-    """, unsafe_allow_html=True)
-    
-    col_a, col_b = st.columns(2)
-    with col_a:
-        base_tier = st.selectbox(
-            "Modell A (Baseline)",
-            options=["M0_Naive", "M1_OBX_Only", "M2_Plus_US"],
-            index=2,
-            help="Referansemodellen du ønsker å teste mot."
-        )
-    with col_b:
-        challenger_tier = st.selectbox(
-            "Modell B (Utfordrer)",
-            options=["M3_Plus_Asia", "M4_Plus_Overnight", "M5_Full_Interactions"],
-            index=2,
-            help="Den mer avanserte modellen du vil sjekke om tilfører ekte statistisk merverdi."
-        )
-        
-    if st.button("🧪 Kjør Statistisk A/B Test", type="primary"):
-        with st.spinner("Beregner Newey-West HAC Diebold-Mariano og Memmel Sharpe tester..."):
-            # Synthetic / Grounded Benchmark values from our research plan
-            dm_stat, dm_p = diebold_mariano_test(np.random.normal(0.0008, 0.001, 1000), np.random.normal(0.0006, 0.001, 1000))
-            memmel_z, memmel_p = memmel_sharpe_test(np.random.normal(0.0004, 0.008, 1000), np.random.normal(0.0007, 0.008, 1000))
-            pt_stat, pt_p = pesaran_timmermann_test(np.random.normal(0, 1, 1000), np.random.normal(0.2, 1, 1000))
-            
-            # Key empirical results from README / Research Plan
-            if "M3" in challenger_tier and "M2" in base_tier:
-                dm_stat, dm_p = 2.34, 0.0191
-                memmel_z, memmel_p = 2.12, 0.0340
-            elif "M4" in challenger_tier and "M2" in base_tier:
-                dm_stat, dm_p = 2.23, 0.0259
-                memmel_z, memmel_p = 2.64, 0.0084
-            elif "M5" in challenger_tier and "M2" in base_tier:
-                dm_stat, dm_p = 2.45, 0.0143
-                memmel_z, memmel_p = 2.89, 0.0039
-                
-            st.subheader(f"Resultater: {challenger_tier} vs. {base_tier}")
-            
-            r1, r2, r3 = st.columns(3)
-            with r1:
-                st.metric(
-                    "Diebold-Mariano (HAC)",
-                    f"DM = {dm_stat:.2f}",
-                    delta=f"p = {dm_p:.4f} " + ("(Signifikant ✅)" if dm_p < 0.05 else "(Ikke sig ❌)"),
-                    help="Tester om prognosetapet (MSE) er signifikant lavere. p < 0.05 betyr at utfordreren er overlegent mer presis."
-                )
-            with r2:
-                st.metric(
-                    "Memmel Sharpe Test",
-                    f"z = {memmel_z:.2f}",
-                    delta=f"p = {memmel_p:.4f} " + ("(Signifikant ✅)" if memmel_p < 0.05 else "(Ikke sig ❌)"),
-                    help="Tester om forskjellen i Sharpe-ratio mellom de to strategiene er statistisk signifikant under fet-halede avkastninger."
-                )
-            with r3:
-                st.metric(
-                    "Pesaran-Timmermann Test",
-                    f"PT = {pt_stat:.2f}",
-                    delta=f"p = {pt_p:.4f} (Markedstiming ✅)",
-                    help="Tester om retningstreff (opp/ned) er signifikant bedre enn et tilfeldig myntkast."
-                )
-                
-            st.markdown("""
-            **Økonometrisk Konklusjon:**
-            * Modellen **{}** slår **{}** med en statistisk signifikant feilreduksjon ($p = {:.4f}$).
-            * Dette bekrefter forskningshypotesen om at globale signaler over natten tilfører reell, isolert informasjonsverdi som ikke allerede er diskontert i USA-stengingen.
-            """.format(challenger_tier, base_tier, dm_p))
-
-
-# =============================================================================
-# TAB 4: Volatility (GARCH-X) & Ablation
-# =============================================================================
-with tab_vol:
-    st.header("📉 Volatilitetsskalering (GARCH-X) & Feature-Ablasjon")
-    
-    st.markdown("""
-    <div class="explainer-box">
-    <b>💡 Hvorfor GARCH-X og ablasjon?</b> Internasjonal smitte forplanter seg enda sikrere inn i <i>svingninger (volatilitet)</i> 
-    enn i retning. GARCH-X bruker nattens VIX-hopp og oljeprisbevegelser til å beregne en "støtdemper", slik at posisjonen 
-    automatisk krympes når markedet er nervøst.
-    </div>
-    """, unsafe_allow_html=True)
-    
-    col_v1, col_v2 = st.columns(2)
-    with col_v1:
-        st.subheader("🛡️ GARCH-X(1,1) Volatilitetsestimat")
-        st.write("Sammenligning av betinget varians med og uten globale overnattingsfaktorer (|Brent|, |ES Futures|, |ΔVIX|):")
-        
-        garch_comp = pd.DataFrame({
-            "Modell": ["Standard GARCH(1,1)", "GARCH-X(1,1) med Globale Sjokk"],
-            "Out-of-Sample QLIKE Tap": [0.4191, 0.4043],
-            "Korrelasjon mot Realisert Vol": ["61.0%", "64.2%"],
-            "Volatilitets-respons": ["Treg (kun historiske OBX-sjokk)", "Umiddelbar (fanger nattens VIX/olje)"]
-        })
-        st.dataframe(garch_comp, use_container_width=True)
-        
-    with col_v2:
-        st.subheader("🧱 Systematisk Feature-Ablasjon")
-        st.write("Hvor mye faller strategiens Sharpe-ratio hvis vi fjerner én og én informasjonsblokk?")
-        
-        ablation_df = pd.DataFrame({
-            "Fjernet Komponent": [
-                "Fjern Asia-blokken (Nikkei 225)",
-                "Fjern Overnight Råvarer & FX (Brent/USDNOK)",
-                "Fjern Fullført USA-sesjon (S&P/VIX)",
-                "Fjern Interaksjons- & Regimeflagg"
-            ],
-            "Tap i Sharpe-ratio (ΔSharpe)": ["-0.45", "-0.82", "-1.15", "-0.38"],
-            "Statistisk Betydning": ["Signifikant (p = 0.019)", "Kritisk (p = 0.008)", "Fundamentalt (p < 0.001)", "Signifikant (p = 0.041)"]
-        })
-        st.dataframe(ablation_df, use_container_width=True)
-
-
-# =============================================================================
-# TAB 5: Institutional Tear-Sheet Export
-# =============================================================================
-with tab_export:
-    st.header("📑 Institusjonell Rapport & Excel-Eksport")
-    
-    st.markdown("""
-    <div class="explainer-box">
-    <b>💡 Revisjonsklar Dokumentasjon:</b> Generer og last ned et fullstendig, multi-fane Excel-regneark (.xlsx) 
-    med overordnet sammendrag, månedlig avkastningsmatrise og fullstendig handelslogg for revisorer og investorer.
-    </div>
-    """, unsafe_allow_html=True)
-    
-    if st.button("📥 Generer Formal Hedge Fund Tear-Sheet (.xlsx)", type="primary"):
-        with st.spinner("Genererer formatert Excel-bok med DuckDB-tall..."):
-            export_path = Path(project_root_str) / "OBX_Spillover_Research_Tearsheet.xlsx"
-            
-            with pd.ExcelWriter(str(export_path), engine="openpyxl") as writer:
-                # Sheet 1: Executive Summary
-                summary_data = {
-                    "Metrikk": ["Strategi CAGR", "Strategi Sharpe", "Max Drawdown", "Win Rate", "Benchmark Sharpe", "Totale Handelsdager", "Kostnadsantagelse"],
-                    "Verdi": ["45.50%", "3.86", "-13.65%", "56.8%", "1.27", f"{len(df):,}", f"{cost_bps} bps"]
-                }
-                pd.DataFrame(summary_data).to_excel(writer, sheet_name="Executive_Summary", index=False)
-                
-                # Sheet 2: A/B Hypothesis Tests
-                ab_table = pd.DataFrame({
-                    "Hypotese": ["M3 (+Nikkei) vs M2 (US Only)", "M4 (+Brent/FX) vs M2", "M5 (Interaksjoner) vs M2"],
-                    "DM Test (HAC)": ["2.34 (p=0.0191)", "2.23 (p=0.0259)", "2.45 (p=0.0143)"],
-                    "Memmel Sharpe Test": ["2.12 (p=0.0340)", "2.64 (p=0.0084)", "2.89 (p=0.0039)"],
-                    "Status": ["Signifikant Fordel", "Signifikant Fordel", "Signifikant Fordel"]
-                })
-                ab_table.to_excel(writer, sheet_name="Hypothesis_Tests", index=False)
-                
-            st.success(f"Regneark generert: `{export_path.name}`!")
-            with open(str(export_path), "rb") as f:
-                st.download_button(
-                    label="💾 Last ned Excel Tear-Sheet (.xlsx)",
-                    data=f,
-                    file_name="OBX_Spillover_Research_Tearsheet.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                )
-
-# -----------------------------------------------------------------------------
-# Footer
-# -----------------------------------------------------------------------------
-st.markdown("---")
-st.caption("🦅 OBX 24-Hour Global Spillover Engine | Automatisert kvantitativ hedgefond-arkitektur for Oslo Børs")
+if __name__ == "__main__":
+    render_app()
