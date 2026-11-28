@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OBX25 Global Market Spillovers — Research &amp; Agentic Cockpit</title>
+  <style>
+    :root {
+      --bg: #fcfcfa;
+      --surface: #ffffff;
+      --ink: #1a1f24;
+      --muted: #5f6973;
+      --rule: #dcdfe3;
+      --accent: #2b5c8f;
+      --ok: #2e6f40;
+      --warn: #b45309;
+      --danger: #b91c1c;
+      --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+      --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 32px 48px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+      max-width: 1320px;
+      margin-inline: auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+      gap: 16px;
+    }
+    h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    button {
+      font-family: var(--sans);
+      font-size: 13px;
+      padding: 7px 12px;
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      border-radius: 3px;
+    }
+    button:hover { border-color: var(--ink); }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { background: #214972; }
+    button.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    button.ok { background: var(--ok); color: #fff; border-color: var(--ok); }
+
+    .banner {
+      padding: 10px 14px;
+      margin-bottom: 18px;
+      border-left: 3px solid var(--warn);
+      background: #fffbeb;
+      font-size: 13px;
+      display: none;
+    }
+    .banner.danger { border-left-color: var(--danger); background: #fef2f2; color: var(--danger); font-weight: 600; }
+
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 16px;
+      padding: 12px 0 18px;
+      border-bottom: 1px solid var(--rule);
+      margin-bottom: 22px;
+    }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .kpi-val { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+
+    .tabs {
+      display: flex;
+      gap: 18px;
+      border-bottom: 1px solid var(--rule);
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 2px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+    }
+    .tab-btn.active { color: var(--ink); border-bottom-color: var(--ink); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    h2 { font-size: 15px; font-weight: 600; margin: 18px 0 10px; border-bottom: 1px solid var(--rule); padding-bottom: 4px; }
+    .workflow-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .wf-card {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--rule);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .wf-title { font-weight: 600; font-size: 13px; }
+    .wf-desc { font-size: 11px; color: var(--muted); }
+
+    pre.console {
+      background: #14181d;
+      color: #d7dee6;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.4;
+      max-height: 290px;
+      overflow: auto;
+      border-radius: 3px;
+      margin-top: 8px;
+    }
+
+    /* Tufte-compliant tables: no vertical gridlines, left-aligned text, right-aligned numbers */
+    table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 13px; }
+    th, td { padding: 6px 10px; border-bottom: 1px solid var(--rule); }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--ink); }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    th.txt, td.txt { text-align: left; }
+    .neg { color: var(--danger); }
+    .pos { color: var(--ok); }
+    .pill { font-size: 11px; font-family: var(--mono); padding: 2px 6px; border-radius: 2px; background: #eef1f4; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>OBX25 Global Market Spillovers — Cockpit</h1>
+      <div class="subtitle">Strict &le; 08:45 CET Chronology &middot; 25-Constituent Basket &middot; 7-Agent CIO Committee &middot; DuckDB</div>
+    </div>
+    <div class="header-actions">
+      <button class="primary" onclick="launchStreamlit('workbench')">Open Streamlit Workbench (:8501)</button>
+      <button onclick="launchStreamlit('chatbot')">Open Knowledge Chatbot (:8502)</button>
+      <button id="halt-btn" onclick="toggleHalt()">Arm HALT.lock</button>
+    </div>
+  </header>
+
+  <div id="offline-banner" class="banner">
+    <strong>Read-Only Research View</strong> — Displaying published results from <code>07_backtest/</code>. To execute Python workflows and launch Streamlit, run <code>.\start_cockpit.bat</code> locally.
+  </div>
+  <div id="halt-banner" class="banner danger">
+    EMERGENCY HALT ACTIVE (<code>HALT.lock</code> present) — Agent 6 Compliance freezes all execution to FLAT (0).
+  </div>
+
+  <section class="kpi-strip">
+    <div>
+      <div class="kpi-label">Latest Pre-Open Date</div>
+      <div class="kpi-val" id="kpi-date">—</div>
+      <div class="kpi-sub" id="kpi-tier">M4_Plus_Overnight</div>
+    </div>
+    <div>
+      <div class="kpi-label">CIO Decision</div>
+      <div class="kpi-val" id="kpi-cio">—</div>
+      <div class="kpi-sub" id="kpi-sleeve">—</div>
+    </div>
+    <div>
+      <div class="kpi-label">M4 Gap Forecast</div>
+      <div class="kpi-val" id="kpi-gap">—</div>
+      <div class="kpi-sub" id="kpi-regime">—</div>
+    </div>
+    <div>
+      <div class="kpi-label">GARCH-X Cond. Vol</div>
+      <div class="kpi-val" id="kpi-vol">—</div>
+      <div class="kpi-sub" id="kpi-lev">Leverage: —</div>
+    </div>
+    <div>
+      <div class="kpi-label">Streamlit Services</div>
+      <div class="kpi-val" id="kpi-st">—</div>
+      <div class="kpi-sub">Workbench :8501 &middot; RAG :8502</div>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="showTab('workflows', this)">Workflows &amp; Runner</button>
+    <button class="tab-btn" onclick="showTab('ladder', this)">Model Ladder &amp; Efficiency</button>
+    <button class="tab-btn" onclick="showTab('tests', this)">A/B Tests, GARCH-X &amp; Ablation</button>
+    <button class="tab-btn" onclick="showTab('agents', this)">Agent CIO &amp; Paper Blotter</button>
+  </nav>
+
+  <!-- TAB 1: WORKFLOWS & RUNNER -->
+  <section id="tab-workflows" class="panel active">
+    <h2>Execute Pipeline Processes &amp; Workflows</h2>
+    <div class="workflow-grid">
+      <div class="wf-card">
+        <div><div class="wf-title">Full Refresh (Phases 1–9)</div><div class="wf-desc">update_pipeline.py --force + DuckDB</div></div>
+        <button class="primary" onclick="runJob('full_refresh')">Run</button>
+      </div>
+      <div class="wf-card">
+        <div><div class="wf-title">Incremental Sync</div><div class="wf-desc">update_pipeline.py + DuckDB tables</div></div>
+        <button onclick="runJob('incremental_update')">Run</button>
+      </div>
+      <div class="wf-card">
+        <div><div class="wf-title">Pre-Open 7-Agent Cycle</div><div class="wf-desc">agents/orchestrator.py --execute-preopen</div></div>
+        <button class="primary" onclick="runJob('preopen_agents')">Run</button>
+      </div>
+      <div class="wf-card">
+        <div><div class="wf-title">Phase 1: Market Ingestion</div><div class="wf-desc">ingest_market_data.py (OBX + 25 + Global)</div></div>
+        <button onclick="runJob('ingest_market')">Run</button>
+      </div>
+      <div class="wf-card">
+        <div><div class="wf-title">Phase 2–3: Feature Matrix</div><div class="wf-desc">process_features.py (Basket + DST)</div></div>
+        <button onclick="runJob('process_features')">Run</button>
+      </div>
+      <div class="wf-card">
+        <div><div class="wf-title">Phase 3 Ext: Crisis Regimes</div><div class="wf-desc">tag_crisis_regimes.py + Newsweb audit</div></div>
+        <button onclick="runJob('tag_regimes')">Run</button>
+      </div>
+      <div class="wf-card">
+        <div><div class="wf-title">Phase 4: Diagnostics</div><div class="wf-desc">run_phase4_diagnostics.py + Charts</div></div>
+        <button onclick="runJob('phase4_diag')">Run</button>
+      </div>
+      <div class="wf-card">
+        <div><div class="wf-title">Phase 5–8: M0–M5 &amp; GARCH-X</div><div class="wf-desc">run_all_models.py + DM/Memmel tests</div></div>
+        <button onclick="runJob('run_models')">Run</button>
+      </div>
+      <div class="wf-card">
+        <div><div class="wf-title">Sync Knowledge Vault</div><div class="wf-desc">ingest_knowledge_vault.py (BM25 + DuckDB)</div></div>
+        <button onclick="runJob('sync_vault')">Run</button>
+      </div>
+      <div class="wf-card">
+        <div><div class="wf-title">Run All Integrity Tests</div><div class="wf-desc">python -m unittest discover -s tests -v</div></div>
+        <button onclick="runJob('run_tests')">Run</button>
+      </div>
+    </div>
+    <div>
+      <span class="kpi-label">Live Process Output</span> <span id="job-status" class="pill">idle</span>
+      <pre id="job-log" class="console">Select any process above to execute and stream output here.</pre>
+    </div>
+  </section>
+
+  <!-- TAB 2: MODEL LADDER & EFFICIENCY -->
+  <section id="tab-ladder" class="panel">
+    <h2>Progressive Model Ladder (5-Year Rolling Walk-Forward, 5 bps Net)</h2>
+    <table id="tbl-ladder">
+      <thead>
+        <tr>
+          <th class="txt">Model</th><th class="num">Sharpe</th><th class="num">Ann Ret (%)</th>
+          <th class="num">Ann Vol (%)</th><th class="num">Max DD (%)</th>
+          <th class="num">Hit Rate (%)</th><th class="num">RMSE (%)</th><th class="num">Turnover</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <h2>Multi-Target Efficiency (25-Constituent Basket vs. Yahoo OBX.OL)</h2>
+    <table id="tbl-mt">
+      <thead>
+        <tr>
+          <th class="txt">Target</th><th class="txt">Model</th><th class="num">OOS Corr</th>
+          <th class="num">Sharpe (5 bps)</th><th class="num">Ann Ret (%)</th>
+          <th class="num">Hit Rate (%)</th><th class="num">RMSE (%)</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <!-- TAB 3: A/B TESTS, GARCH-X & ABLATION -->
+  <section id="tab-tests" class="panel">
+    <div class="grid-2">
+      <div>
+        <h2>GARCH(1,1) vs. GARCH-X(1,1) Volatility</h2>
+        <table id="tbl-garch">
+          <thead>
+            <tr><th class="txt">Model</th><th class="num">RMSE (%)</th><th class="num">QLIKE</th><th class="num">RV Corr</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div>
+        <h2>Feature Block Ablation (&Delta; Sharpe vs. M5)</h2>
+        <table id="tbl-ablation">
+          <thead>
+            <tr><th class="txt">Configuration</th><th class="num">Feats</th><th class="num">Sharpe</th><th class="num">&Delta; Sharpe</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <h2>Formal A/B Hypothesis Tests (Diebold-Mariano HAC &amp; Jobson-Korkie Memmel)</h2>
+    <table id="tbl-ab">
+      <thead>
+        <tr>
+          <th class="txt">Comparison</th><th class="txt">Test</th><th class="num">Statistic</th>
+          <th class="num">p-value</th><th class="txt">Significant (5%)</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <!-- TAB 4: AGENT CIO & BLOTTER -->
+  <section id="tab-agents" class="panel">
+    <h2>Latest Portfolio Specialist (CIO) Rationale &amp; Payload</h2>
+    <p id="cio-rationale" style="color: var(--muted);">No decision packet loaded yet.</p>
+    <pre id="cio-json" class="console">{}</pre>
+
+    <h2>Recent Paper-Trade Blotter (07_backtest/paper_trade_blotter.csv)</h2>
+    <table id="tbl-blotter">
+      <thead>
+        <tr>
+          <th class="txt">Date</th><th class="num">Dir</th><th class="txt">Sleeve</th>
+          <th class="num">Leverage</th><th class="num">Edge (bps)</th><th class="num">Friction Mult</th><th class="txt">Reason</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <script>
+    let activeJobId = null;
+
+    function showTab(name, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function fillTable(id, rows, cols) {
+      const tbody = document.querySelector(`#${id} tbody`);
+      tbody.innerHTML = rows.map(r => `<tr>${cols.map(c => {
+        const val = r[c.k] ?? '';
+        const cls = c.num ? 'num' : 'txt';
+        return `<td class="${cls}">${val}</td>`;
+      }).join('')}</tr>`).join('');
+    }
+
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) return [];
+      const splitLine = (ln) => {
+        const out = []; let cur = '', inQ = false;
+        for (let i = 0; i < ln.length; i++) {
+          const ch = ln[i];
+          if (ch === '"') inQ = !inQ;
+          else if (ch === ',' && !inQ) { out.push(cur); cur = ''; }
+          else cur += ch;
+        }
+        out.push(cur);
+        return out;
+      };
+      const headers = splitLine(lines[0]);
+      return lines.slice(1).map(ln => {
+        const vals = splitLine(ln);
+        const obj = {};
+        headers.forEach((h, idx) => obj[h] = vals[idx] ?? '');
+        return obj;
+      });
+    }
+
+    async function fetchStaticText(path) {
+      try {
+        const r = await fetch(path);
+        return r.ok ? await r.text() : '';
+      } catch { return ''; }
+    }
+
+    async function loadStaticFallback() {
+      document.getElementById('offline-banner').style.display = 'block';
+      document.getElementById('kpi-st').textContent = 'Local Only';
+      const [ladderTxt, mtTxt, garchTxt, abTxt, ablTxt, blotterTxt] = await Promise.all([
+        fetchStaticText('./07_backtest/walk_forward_model_ladder_summary.csv'),
+        fetchStaticText('./07_backtest/multi_target_efficiency_summary.csv'),
+        fetchStaticText('./07_backtest/garch_x_volatility_summary.csv'),
+        fetchStaticText('./07_backtest/hypothesis_testing_ab_results.csv'),
+        fetchStaticText('./07_backtest/feature_block_ablation_results.csv'),
+        fetchStaticText('./07_backtest/paper_trade_blotter.csv'),
+      ]);
+      const ladder = parseCSV(ladderTxt).filter(r => r.window === 'rolling_5y' && r.cost_bps === '5.0');
+      const mt = parseCSV(mtTxt);
+      const garch = parseCSV(garchTxt);
+      const ab = parseCSV(abTxt);
+      const abl = parseCSV(ablTxt);
+      const blotter = parseCSV(blotterTxt).slice(-10);
+
+      if (blotter.length) {
+        const last = blotter[blotter.length - 1];
+        document.getElementById('kpi-date').textContent = last.date;
+        document.getElementById('kpi-cio').textContent = last.direction === '1' ? 'EXECUTE_LONG' : (last.direction === '-1' ? 'EXECUTE_SHORT' : 'FLAT');
+        document.getElementById('kpi-sleeve').textContent = last.sleeve;
+        document.getElementById('kpi-gap').textContent = `${Number(last.expected_edge_bps) > 0 ? '+' : ''}${last.expected_edge_bps} bps`;
+        document.getElementById('kpi-lev').textContent = `Final Lev: ${last.gross_leverage}x`;
+      }
+      if (garch.length > 1) {
+        document.getElementById('kpi-vol').textContent = `${garch[1].rmse_vol_pct}% RMSE`;
+      }
+
+      fillTable('tbl-ladder', ladder, [
+        {k:'model'}, {k:'sharpe_ratio', num:1}, {k:'ann_return', num:1}, {k:'ann_vol', num:1},
+        {k:'max_drawdown', num:1}, {k:'hit_rate', num:1}, {k:'rmse', num:1}, {k:'turnover', num:1}
+      ]);
+      fillTable('tbl-mt', mt, [
+        {k:'target'}, {k:'model'}, {k:'oos_corr', num:1}, {k:'sharpe_5bps', num:1},
+        {k:'ann_return_5bps', num:1}, {k:'hit_rate', num:1}, {k:'rmse_pct', num:1}
+      ]);
+      fillTable('tbl-garch', garch, [
+        {k:'model'}, {k:'rmse_vol_pct', num:1}, {k:'qlike', num:1}, {k:'corr_with_rv', num:1}
+      ]);
+      fillTable('tbl-ablation', abl, [
+        {k:'configuration'}, {k:'feature_count', num:1}, {k:'sharpe_ratio_5bps', num:1}, {k:'delta_sharpe_vs_m5', num:1}
+      ]);
+      fillTable('tbl-ab', ab, [
+        {k:'comparison'}, {k:'test'}, {k:'stat', num:1}, {k:'p_value', num:1}, {k:'statistically_significant_5pct'}
+      ]);
+      fillTable('tbl-blotter', blotter, [
+        {k:'date'}, {k:'direction', num:1}, {k:'sleeve'}, {k:'gross_leverage', num:1},
+        {k:'expected_edge_bps', num:1}, {k:'friction_multiple', num:1}, {k:'reason'}
+      ]);
+    }
+
+    async function refreshStatus() {
+      if (location.protocol === 'file:') {
+        await loadStaticFallback();
+        return;
+      }
+      try {
+        const res = await fetch('/api/status');
+        if (!res.ok) {
+          await loadStaticFallback();
+          return;
+        }
+        const d = await res.json();
+
+        document.getElementById('halt-banner').style.display = d.halt_active ? 'block' : 'none';
+        const haltBtn = document.getElementById('halt-btn');
+        haltBtn.textContent = d.halt_active ? 'Disarm HALT.lock' : 'Arm HALT.lock';
+        haltBtn.className = d.halt_active ? 'ok' : 'danger';
+        haltBtn.dataset.armed = d.halt_active ? '1' : '0';
+
+        document.getElementById('kpi-st').textContent = `${d.streamlit_8501 ? '8501 ON' : '8501 OFF'} / ${d.streamlit_8502 ? '8502 ON' : '8502 OFF'}`;
+
+        if (d.latest_packet) {
+          const p = d.latest_packet;
+          document.getElementById('kpi-date').textContent = p.sentinel.latest_feature_date;
+          document.getElementById('kpi-tier').textContent = p.quant.model_tier;
+          document.getElementById('kpi-cio').textContent = p.cio_decision ? p.cio_decision.decision : (p.compliance.approved ? 'APPROVED' : 'FLAT');
+          document.getElementById('kpi-sleeve').textContent = p.order_plan.sleeve;
+          document.getElementById('kpi-gap').textContent = `${p.quant.forecast_gap_bps > 0 ? '+' : ''}${p.quant.forecast_gap_bps} bps`;
+          document.getElementById('kpi-regime').textContent = `Regime: ${p.regime.tier} (VIX ${p.regime.vix_level})`;
+          document.getElementById('kpi-vol').textContent = `${p.quant.garchx_daily_vol_pct}%`;
+          document.getElementById('kpi-lev').textContent = `Final Lev: ${p.compliance.final_leverage}x`;
+          document.getElementById('cio-rationale').textContent = p.cio_decision ? p.cio_decision.rationale_summary : p.order_plan.reason;
+          document.getElementById('cio-json').textContent = JSON.stringify(p.cio_decision || p.order_plan, null, 2);
+        }
+
+        fillTable('tbl-ladder', d.ladder_5bps || [], [
+          {k:'model'}, {k:'sharpe_ratio', num:1}, {k:'ann_return', num:1}, {k:'ann_vol', num:1},
+          {k:'max_drawdown', num:1}, {k:'hit_rate', num:1}, {k:'rmse', num:1}, {k:'turnover', num:1}
+        ]);
+        fillTable('tbl-mt', d.multi_target || [], [
+          {k:'target'}, {k:'model'}, {k:'oos_corr', num:1}, {k:'sharpe_5bps', num:1},
+          {k:'ann_return_5bps', num:1}, {k:'hit_rate', num:1}, {k:'rmse_pct', num:1}
+        ]);
+        fillTable('tbl-garch', d.garch_x || [], [
+          {k:'model'}, {k:'rmse_vol_pct', num:1}, {k:'qlike', num:1}, {k:'corr_with_rv', num:1}
+        ]);
+        fillTable('tbl-ablation', d.ablation || [], [
+          {k:'configuration'}, {k:'feature_count', num:1}, {k:'sharpe_ratio_5bps', num:1}, {k:'delta_sharpe_vs_m5', num:1}
+        ]);
+        fillTable('tbl-ab', d.ab_tests || [], [
+          {k:'comparison'}, {k:'test'}, {k:'stat', num:1}, {k:'p_value', num:1}, {k:'statistically_significant_5pct'}
+        ]);
+        fillTable('tbl-blotter', d.blotter || [], [
+          {k:'date'}, {k:'direction', num:1}, {k:'sleeve'}, {k:'gross_leverage', num:1},
+          {k:'expected_edge_bps', num:1}, {k:'friction_multiple', num:1}, {k:'reason'}
+        ]);
+
+        if (activeJobId && d.jobs && d.jobs[activeJobId]) {
+          const j = d.jobs[activeJobId];
+          document.getElementById('job-status').textContent = `${activeJobId}: ${j.status}`;
+          document.getElementById('job-log').textContent = j.log;
+        }
+      } catch (e) {
+        await loadStaticFallback();
+      }
+    }
+
+    async function runJob(jobId) {
+      activeJobId = jobId;
+      document.getElementById('job-status').textContent = `${jobId}: starting...`;
+      const res = await fetch('/api/run', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({job_id: jobId})
+      });
+      const data = await res.json();
+      document.getElementById('job-log').textContent = data.log || '';
+      setTimeout(refreshStatus, 800);
+    }
+
+    async function launchStreamlit(target) {
+      const res = await fetch('/api/launch-streamlit', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({target})
+      });
+      const data = await res.json();
+      setTimeout(() => window.open(data.url, '_blank'), data.already_running ? 100 : 2500);
+      setTimeout(refreshStatus, 1500);
+    }
+
+    async function toggleHalt() {
+      const armed = document.getElementById('halt-btn').dataset.armed === '1';
+      await fetch('/api/halt', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({arm: !armed})
+      });
+      refreshStatus();
+    }
+
+    refreshStatus();
+    setInterval(refreshStatus, 2500);
+  </script>
+</body>
+</html>

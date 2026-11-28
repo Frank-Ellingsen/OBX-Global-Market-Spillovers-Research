@@ -1,0 +1,10 @@
+comparison,test,stat,p_value,statistically_significant_5pct
+M5 (Full) vs. M0 (Naive Baseline),Diebold-Mariano (Newey-West HAC),2.153,0.0313,YES
+M2 (US Session) vs. M0 (Naive Baseline),Diebold-Mariano (Newey-West HAC),0.82,0.4125,NO
+M3 (Plus Asia) vs. M2 (US Only),Diebold-Mariano (Newey-West HAC),2.352,0.0187,YES
+M4 (Plus Overnight) vs. M2 (US Only),Diebold-Mariano (Newey-West HAC),2.233,0.0256,YES
+M5 (Full) vs. M2 (US Only),Diebold-Mariano (Newey-West HAC),1.973,0.0485,YES
+M5 (5bps Net) vs. Passive Gap Benchmark (SR 3.90 vs 1.27),Jobson-Korkie & Memmel Sharpe Test,4.379,0.0,YES
+M2 (5bps Net) vs. Passive Gap Benchmark (SR 2.74 vs 1.27),Jobson-Korkie & Memmel Sharpe Test,3.007,0.0026,YES
+M5 (5bps Net) vs. M2 (5bps Net) (SR 3.90 vs 2.74),Jobson-Korkie & Memmel Sharpe Test,2.208,0.0273,YES
+M4 (5bps Net) vs. M2 (5bps Net) (SR 4.05 vs 2.74),Jobson-Korkie & Memmel Sharpe Test,2.658,0.0079,YES

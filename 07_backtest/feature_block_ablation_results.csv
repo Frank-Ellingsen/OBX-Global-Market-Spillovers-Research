@@ -1,0 +1,6 @@
+configuration,feature_count,sharpe_ratio_5bps,delta_sharpe_vs_m5,ann_net_return,hit_rate,rmse
+Full Model (M5 Strict <=08:45 CET),39,3.898,0.0,44.79,66.37,0.7196
+Ablation: Drop Asia Block (Nikkei),33,2.949,-0.949,34.14,63.91,0.7656
+Ablation: Drop Overnight Block (Brent/FX/Futures),29,3.703,-0.195,43.62,67.14,0.7347
+Ablation: Drop US Session Block,30,3.604,-0.294,41.66,64.85,0.7316
+Ablation: Drop Interactions & Regimes,28,4.045,0.147,46.18,67.08,0.6959

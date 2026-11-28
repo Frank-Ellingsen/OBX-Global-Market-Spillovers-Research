@@ -1,0 +1,27 @@
+=== PHASE 4: EXPLORATORY DIAGNOSTICS & SPILLOVER SUMMARY ===
+
+Dataset Rows: 2964 | Start: 2015-01-30 | End: 2026-11-27
+Primary Gap Target: target_basket_gap_ret
+
+--- Top 5 Positive Predictors of OBX Opening Gap ---
+  * feat_asia_composite_mean_ret: +0.5257
+  * feat_asia_nikkei_ret: +0.4760
+  * feat_asia_hsi_ret: +0.4322
+  * feat_us_sp500_intraday_ret: +0.3810
+  * feat_asia_breadth_pos_pct: +0.3547
+
+--- Top 5 Negative Predictors of OBX Opening Gap ---
+  * feat_us_vix_change_1d: -0.2837
+  * feat_obx_lag_drawdown: -0.0695
+  * feat_asia_dispersion: -0.0297
+  * feat_inter_us_nikkei_confirm: -0.0183
+  * feat_inter_us_nikkei_same_sign: -0.0076
+
+--- Information Absorption (Gap vs Intraday vs Close-to-Close) ---
+Examining whether overnight signals dissipate after the 09:00 opening print:
+  * feat_us_sp500_ret_1d: Gap = +0.3096 | Intraday = -0.0606 | Close-to-Close = +0.1522
+  * feat_com_brent_ret_1d: Gap = +0.1727 | Intraday = -0.0644 | Close-to-Close = +0.0601
+  * feat_asia_nikkei_ret: Gap = +0.4760 | Intraday = -0.0080 | Close-to-Close = +0.3024
+  * feat_fut_sp500_ret_1d: Gap = +0.2784 | Intraday = -0.0662 | Close-to-Close = +0.1274
+
+All diagnostics and charts successfully generated in 04_diagnostics/

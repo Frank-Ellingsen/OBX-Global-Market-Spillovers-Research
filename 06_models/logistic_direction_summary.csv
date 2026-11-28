@@ -1,0 +1,6 @@
+model,accuracy_pct,roc_auc,pt_stat,pt_pval
+M1_OBX_Only,59.1,0.4931,-0.055,0.5218
+M2_Plus_US,64.96,0.6778,8.614,0.0
+M3_Plus_Asia,68.43,0.7292,12.133,0.0
+M4_Plus_Overnight,69.01,0.7343,12.71,0.0
+M5_Full_Interactions,69.01,0.7313,12.783,0.0

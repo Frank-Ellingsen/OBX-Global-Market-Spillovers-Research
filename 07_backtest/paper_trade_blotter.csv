@@ -1,0 +1,2 @@
+date,simulation,direction,sleeve,instruments,gross_leverage,expected_edge_bps,friction_multiple,reason
+2026-11-27,True,1,AS_PHYSICAL_EQUITY,"EQNR.OL,DNB.OL,AKRBP.OL,NHY.OL,KOG.OL",0.473,54.8,10.96,Long opening-auction limit basket (AS Fritaksmetoden sleeve).
