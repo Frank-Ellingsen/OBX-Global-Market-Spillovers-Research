@@ -105,6 +105,8 @@ def _launch_streamlit(target: str) -> dict:
         port, script = 8501, PROJECT_ROOT / "app.py"
     elif target == "chatbot":
         port, script = 8502, PROJECT_ROOT / "finance_knowledge_bank" / "scripts" / "chatbot_app.py"
+    elif target == "visualizer":
+        port, script = 8503, PROJECT_ROOT / "duckdb_query_and_ab_visualizer.py"
     else:
         raise ValueError("Invalid Streamlit target")
 
