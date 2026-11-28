@@ -54,23 +54,28 @@ The pipeline evaluates five primary hypotheses:
 | **Phase 4** `04_diagnostics/` | Lead-lag correlation matrices, lag-decay structure, regime breakdowns, and publication figures | `phase4_diagnostics_summary.txt`, `fig1_*.png`..`fig3_*.png` |
 | **Layer 5** `05_features/` | Consolidated daily feature matrix (`2,964 × 84` through `2026-11-27`), crisis/volatility regime tags, Newsweb outlier audit | `feature_matrix_daily.parquet`, `feature_data_dictionary.csv`, `top_outliers_for_newsweb_audit.csv`, `regime_comparison_summary.csv` |
 | **Layer 6** `06_models/` | Out-of-sample walk-forward predictions (Ridge, Logistic, GARCH-X) | `walk_forward_predictions.parquet`, `garch_x_volatility_predictions.parquet`, `logistic_direction_summary.csv` |
-| **Layer 7** `07_backtest/` | Multi-tier cost backtests (`0/2/5/10 bps`), A/B hypothesis tests, multi-target efficiency, and feature block ablation | `walk_forward_model_ladder_summary.csv`, `hypothesis_testing_ab_results.csv`, `feature_block_ablation_results.csv`, `garch_x_volatility_summary.csv`, `multi_target_efficiency_summary.csv` |
-| **Analytics DB** | Embedded analytical SQL store synced with all 9 research tables | `obx_spillovers.duckdb` |
+| **Layer 7** `07_backtest/` | Multi-tier cost backtests (`0/2/5/10 bps`), A/B hypothesis tests, feature ablation, multi-sheet Excel portfolio reconciliation, daily P&L/blotter CSVs, and FMSB audit reports (`reports/`) | `walk_forward_model_ladder_summary.csv`, `hypothesis_testing_ab_results.csv`, `obx_portfolio_reconciliation.xlsx`, `obx_daily_pnl_ledger.csv`, `tax_ledger_summary.csv` |
+| **Core & Agents** `core/`, `agents/` | Single-source econometrics (`core/econometrics.py`) and 7-agent CIO hierarchy + 4-agent Narrative Committee, Black-Litterman bridge, and `AtTheOpening` Limit-Collar router | `agents/orchestrator.py`, `agents/news_and_narrative_agent.py` |
+| **Ops & RAG** `scripts/`, `finance_knowledge_bank/` | Daily auction scheduler & P&L reconciler, *Fritaksmetoden* tax/drift accounting, STL/SARIMAX diagnostics, and Dual-Vault RAG (`DuckDB/BM25` + `ChromaDB`) | `scripts/daily_scheduler_and_pnl_reconciler.py`, `finance_knowledge_bank/scripts/update_vectordb.py`, `chatbot_app.py` |
+| **Notebooks & Tests** `notebooks/`, `tests/` | PyCaret time-series workbench and 21-test automated `unittest` + headless Streamlit `AppTest` suite | `notebooks/obx_pycaret_timeseries_analysis.ipynb`, `tests/test_*.py` |
+| **Analytics DB** | Embedded analytical SQL store synced with research + live reconciliation tables | `obx_spillovers.duckdb` |
 
 ---
 
-## 4. Pipeline Scripts
+## 4. Pipeline & Cockpit Modules
 
-| Script | Phase | Description |
+| Module | Phase / Role | Description |
 | :--- | :--- | :--- |
-| `ingest_market_data.py` | Phase 1 | Builds Layer 1 security master, downloads `OBX.OL`, 25 constituents, corporate actions, 16 global factors, and FRED Treasury yields; includes `capture_preopen_snapshot_0845()` for live `<= 08:45 CET` futures/FX capture. |
+| `ingest_market_data.py` | Phase 1 | Builds Layer 1 security master, downloads `OBX.OL`, 25 constituents, corporate actions, 16 global factors, and FRED Treasury yields; includes `capture_preopen_snapshot_0845()`. |
 | `process_features.py` | Phases 2–3 | Normalizes exchange timezones, builds 25-constituent basket targets, computes `M1`–`M5` features, DST/holiday controls, and outputs `05_features/feature_matrix_daily.parquet`. |
-| `tag_crisis_regimes.py` | Phase 3 Ext | Adds historical crisis flags (`regime_oil_crash_2014`, `regime_covid_2020`, `regime_ukraine_invasion_2022`), VIX/drawdown/realized-vol regimes, and exports the Newsweb outlier audit table. |
-| `run_phase4_diagnostics.py` | Phase 4 | Computes lead-lag correlations, lag decay (`t-0` to `t-5`), regime correlation tables, and saves 3 diagnostic plots in `04_diagnostics/`. |
-| `run_all_models.py` | Phases 5–8 | Runs rolling (5Y) & expanding walk-forward Ridge (`M0`–`M5`), Logistic gap-direction classifier, vectorized `GARCH(1,1)` vs. `GARCH-X(1,1)` MLE, multi-target efficiency comparison, Diebold-Mariano (HAC), Jobson-Korkie & Memmel Sharpe tests, and feature block ablation. |
-| `update_pipeline.py` | Phase 9 | Checks data freshness, runs incremental/full pipeline refresh when stale (`--force` supported), and syncs all 9 tables into `obx_spillovers.duckdb`. |
-| `app.py` | Phase 9 | Interactive Streamlit Research Workbench with DuckDB browser, walk-forward simulator, Pre-Open `08:45 CET` Auction & GARCH-X Risk Sizing panel, A/B hypothesis tester, volatility/ablation viewer, and Excel (`.xlsx`) tear-sheet exporter. |
-| `start_workbench.bat` | Launcher | Windows one-click launcher for `app.py` on `http://localhost:8501` (opens browser directly if already running). |
+| `tag_crisis_regimes.py` | Phase 3 Ext | Adds historical crisis flags, VIX/drawdown/realized-vol regimes, and exports the Newsweb outlier audit table. |
+| `run_phase4_diagnostics.py` | Phase 4 | Computes lead-lag correlations, lag decay (`t-0` to `t-5`), regime correlation tables, and saves diagnostic plots in `04_diagnostics/`. |
+| `run_all_models.py` | Phases 5–8 | Runs rolling (5Y) & expanding walk-forward Ridge (`M0`–`M5`), Logistic classifier, `GARCH(1,1)` vs. `GARCH-X(1,1)`, Diebold-Mariano (HAC), Jobson-Korkie & Memmel Sharpe tests, and feature ablation. |
+| `update_pipeline.py` | Phase 9 | Checks data freshness, runs incremental/full pipeline refresh when stale (`--force` supported), and syncs research tables into `obx_spillovers.duckdb`. |
+| `agents/orchestrator.py` | Pre-Open `08:45` | Executes the 7-agent CIO hierarchy + optional qualitative `news_and_narrative_agent.py` Black-Litterman posterior & `AtTheOpening` Limit-Collar ticket. |
+| `scripts/daily_scheduler_and_pnl_reconciler.py` | Intraday / `16:25` | Orchestrates `08:35–16:30 CET` auction collar routing, `09:00:15 CET` Never-Chase reconciliation, EOD P&L attribution, and triple-persistence sync (`DuckDB`, `obx_portfolio_reconciliation.xlsx`, CSV, Markdown). |
+| `index.html` & `control_server.py` | Unified Hub `:8080` | Local web cockpit launching all pipeline jobs and Streamlit apps (`app.py` `:8501`, `chatbot_app.py` `:8502`, `duckdb_query_and_ab_visualizer.py` `:8503`, `app_spillover_workbench.py` `:8504`). |
+| `start_cockpit.bat` / `start_workbench.bat` | Launchers | Windows one-click launchers for the `:8080` HTML Cockpit and `:8501` Streamlit Research Workbench. |
 
 ---
 

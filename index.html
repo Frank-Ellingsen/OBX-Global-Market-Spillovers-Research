@@ -156,6 +156,7 @@
     </div>
     <div class="header-actions">
       <button class="primary" onclick="launchStreamlit('workbench')">Open Streamlit Workbench (:8501)</button>
+      <button onclick="launchStreamlit('spillover')">Open Spillover &amp; Agentic UI (:8504)</button>
       <button onclick="launchStreamlit('chatbot')">Open Knowledge Chatbot (:8502)</button>
       <button onclick="launchStreamlit('visualizer')">Open DuckDB A/B Explorer (:8503)</button>
       <button id="halt-btn" onclick="toggleHalt()">Arm HALT.lock</button>
@@ -245,12 +246,24 @@
         <button onclick="runJob('run_models')">Run</button>
       </div>
       <div class="wf-card">
+        <div><div class="wf-title">Daily Auction &amp; P&amp;L Reconciler</div><div class="wf-desc">scripts/daily_scheduler_and_pnl_reconciler.py</div></div>
+        <button class="primary" onclick="runJob('daily_reconciler')">Run</button>
+      </div>
+      <div class="wf-card">
         <div><div class="wf-title">Post-Close Tax &amp; Drift Audit</div><div class="wf-desc">scripts/post_close_accounting.py</div></div>
         <button onclick="runJob('post_close')">Run</button>
       </div>
       <div class="wf-card">
         <div><div class="wf-title">Sync Knowledge Vault</div><div class="wf-desc">ingest_knowledge_vault.py (BM25 + DuckDB)</div></div>
         <button onclick="runJob('sync_vault')">Run</button>
+      </div>
+      <div class="wf-card">
+        <div><div class="wf-title">Dual-Vault VectorDB Update</div><div class="wf-desc">finance_knowledge_bank/scripts/update_vectordb.py</div></div>
+        <button onclick="runJob('update_vectordb')">Run</button>
+      </div>
+      <div class="wf-card">
+        <div><div class="wf-title">Narrative Committee &amp; Collar</div><div class="wf-desc">agents/news_and_narrative_agent.py (BL + 09:00)</div></div>
+        <button onclick="runJob('narrative_committee')">Run</button>
       </div>
       <div class="wf-card">
         <div><div class="wf-title">Run All Integrity Tests</div><div class="wf-desc">python -m unittest discover -s tests -v</div></div>

@@ -7,6 +7,16 @@ from .newsweb_agent import NewswebAgent, NewswebAudit
 from .portfolio_specialist_agent import PortfolioSpecialistAgent, PortfolioSpecialistDecision
 from .execution_agent import ExecutionAgent, OrderPlan
 from .risk_compliance_agent import RiskComplianceAgent, ComplianceDecision
+from .news_and_narrative_agent import (
+    AuctionExecutionRouter,
+    AuctionOrderTicket,
+    BlackLittermanQuantitativeBridge,
+    DebateRoom,
+    FiduciaryRiskGuardian,
+    MarketEvent,
+    SCENARIOS as NARRATIVE_SCENARIOS,
+    run_agentic_pre_open_pipeline,
+)
 
 __all__ = [
     "SentinelAgent",
@@ -23,4 +33,12 @@ __all__ = [
     "OrderPlan",
     "RiskComplianceAgent",
     "ComplianceDecision",
+    "MarketEvent",
+    "DebateRoom",
+    "BlackLittermanQuantitativeBridge",
+    "FiduciaryRiskGuardian",
+    "AuctionExecutionRouter",
+    "AuctionOrderTicket",
+    "NARRATIVE_SCENARIOS",
+    "run_agentic_pre_open_pipeline",
 ]

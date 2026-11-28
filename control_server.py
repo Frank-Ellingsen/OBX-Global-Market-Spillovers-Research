@@ -31,8 +31,11 @@ ALLOWED_JOBS = {
     "time_series": [sys.executable, str(PROJECT_ROOT / "scripts" / "time_series_diagnostics.py"), str(PROJECT_ROOT)],
     "run_models": [sys.executable, str(PROJECT_ROOT / "run_all_models.py"), str(PROJECT_ROOT)],
     "preopen_agents": [sys.executable, str(PROJECT_ROOT / "agents" / "orchestrator.py"), str(PROJECT_ROOT), "--execute-preopen"],
+    "daily_reconciler": [sys.executable, str(PROJECT_ROOT / "scripts" / "daily_scheduler_and_pnl_reconciler.py")],
     "post_close": [sys.executable, str(PROJECT_ROOT / "scripts" / "post_close_accounting.py"), str(PROJECT_ROOT)],
+    "narrative_committee": [sys.executable, str(PROJECT_ROOT / "agents" / "news_and_narrative_agent.py"), "nvidia_capex"],
     "sync_vault": [sys.executable, str(PROJECT_ROOT / "finance_knowledge_bank" / "scripts" / "ingest_knowledge_vault.py")],
+    "update_vectordb": [sys.executable, str(PROJECT_ROOT / "finance_knowledge_bank" / "scripts" / "update_vectordb.py")],
     "run_tests": [sys.executable, "-m", "unittest", "discover", "-s", str(PROJECT_ROOT / "tests"), "-v"],
 }
 
@@ -107,6 +110,8 @@ def _launch_streamlit(target: str) -> dict:
         port, script = 8502, PROJECT_ROOT / "finance_knowledge_bank" / "scripts" / "chatbot_app.py"
     elif target == "visualizer":
         port, script = 8503, PROJECT_ROOT / "duckdb_query_and_ab_visualizer.py"
+    elif target == "spillover":
+        port, script = 8504, PROJECT_ROOT / "app_spillover_workbench.py"
     else:
         raise ValueError("Invalid Streamlit target")
 
