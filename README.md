@@ -1,8 +1,10 @@
 # OBX Global Market Spillovers Research
 
-Quantitative research pipeline and interactive DuckDB/Streamlit workbench for analyzing **24-hour global financial market information transmission** into the **Oslo Børs (OBX)** benchmark.
+Quantitative research pipeline, agentic pre-open decision system, and interactive DuckDB/Streamlit/HTML PMS workbench for analyzing **24-hour global financial market information transmission** into the **Oslo Børs (OBX)** benchmark.
 
-Designed around strict chronological information ordering (`<= 08:45 CET` pre-open cutoff), a seven-layer data architecture, walk-forward Ridge/Logistic/GARCH-X(1,1) modeling, and formal econometric hypothesis testing.
+Designed around strict chronological information ordering (`<= 08:45 CET` pre-open cutoff), a seven-layer data architecture, walk-forward Ridge/Logistic/GARCH-X(1,1) modeling, formal econometric hypothesis testing, and FMSB-compliant `AtTheOpening` execution & reconciliation.
+
+> **Operational Documentation**: See [USER_GUIDE.md](USER_GUIDE.md) for step-by-step daily workflows (`08:35–16:30 CET`), Cockpit & PMS controls, Windows 11 Task Scheduler usage, and troubleshooting.
 
 ---
 
@@ -56,9 +58,9 @@ The pipeline evaluates five primary hypotheses:
 | **Layer 6** `06_models/` | Out-of-sample walk-forward predictions (Ridge, Logistic, GARCH-X) | `walk_forward_predictions.parquet`, `garch_x_volatility_predictions.parquet`, `logistic_direction_summary.csv` |
 | **Layer 7** `07_backtest/` | Multi-tier cost backtests (`0/2/5/10 bps`), A/B hypothesis tests, feature ablation, multi-sheet Excel portfolio reconciliation, daily P&L/blotter CSVs, and FMSB audit reports (`reports/`) | `walk_forward_model_ladder_summary.csv`, `hypothesis_testing_ab_results.csv`, `obx_portfolio_reconciliation.xlsx`, `obx_daily_pnl_ledger.csv`, `tax_ledger_summary.csv` |
 | **Core & Agents** `core/`, `agents/` | Single-source econometrics (`core/econometrics.py`) and 7-agent CIO hierarchy + 4-agent Narrative Committee, Black-Litterman bridge, and `AtTheOpening` Limit-Collar router | `agents/orchestrator.py`, `agents/news_and_narrative_agent.py` |
-| **Ops & RAG** `scripts/`, `finance_knowledge_bank/` | Daily auction scheduler & P&L reconciler, *Fritaksmetoden* tax/drift accounting, STL/SARIMAX diagnostics, and Dual-Vault RAG (`DuckDB/BM25` + `ChromaDB`) | `scripts/daily_scheduler_and_pnl_reconciler.py`, `finance_knowledge_bank/scripts/update_vectordb.py`, `chatbot_app.py` |
-| **Notebooks & Tests** `notebooks/`, `tests/` | PyCaret time-series workbench and 21-test automated `unittest` + headless Streamlit `AppTest` suite | `notebooks/obx_pycaret_timeseries_analysis.ipynb`, `tests/test_*.py` |
-| **Analytics DB** | Embedded analytical SQL store synced with research + live reconciliation tables | `obx_spillovers.duckdb` |
+| **Ops & RAG** `scripts/`, `finance_knowledge_bank/` | Daily auction scheduler & P&L reconciler, *Fritaksmetoden* tax/drift accounting, STL/SARIMAX diagnostics, usability/FMSB specs (`simulert-brukertest-pms.md`, `portfolio-manager-best-practice-dashboards.md`), and Dual-Vault RAG (`DuckDB/BM25` + `ChromaDB`) | `scripts/daily_scheduler_and_pnl_reconciler.py`, `finance_knowledge_bank/scripts/update_vectordb.py`, `chatbot_app.py` |
+| **Notebooks & Tests** `notebooks/`, `tests/` | PyCaret time-series workbench and 22-test automated `unittest` + headless Streamlit `AppTest` + HTTP Cockpit/PMS suite | `notebooks/obx_pycaret_timeseries_analysis.ipynb`, `tests/test_*.py` |
+| **Analytics DB** | Embedded analytical SQL store synced with research, live P&L reconciliation tables, and persistent `fmsb_audit_log` | `obx_spillovers.duckdb` |
 
 ---
 
@@ -74,9 +76,9 @@ The pipeline evaluates five primary hypotheses:
 | `update_pipeline.py` | Phase 9 | Checks data freshness, runs incremental/full pipeline refresh when stale (`--force` supported), and syncs research tables into `obx_spillovers.duckdb`. |
 | `agents/orchestrator.py` | Pre-Open `08:45` | Executes the 7-agent CIO hierarchy + optional qualitative `news_and_narrative_agent.py` Black-Litterman posterior & `AtTheOpening` Limit-Collar ticket. |
 | `scripts/daily_scheduler_and_pnl_reconciler.py` | Intraday / `16:25` | Orchestrates `08:35–16:30 CET` auction collar routing, `09:00:15 CET` Never-Chase reconciliation, EOD P&L attribution, and triple-persistence sync (`DuckDB`, `obx_portfolio_reconciliation.xlsx`, CSV, Markdown). |
-| `index.html` & `control_server.py` | Unified Hub `:8080` | Local web cockpit launching all pipeline jobs, serving the Quantitative PMS Dashboard (`/pms`), and launching Streamlit apps (`app.py` `:8501`, `chatbot_app.py` `:8502`, `duckdb_query_and_ab_visualizer.py` `:8503`, `app_spillover_workbench.py` `:8504`). |
-| `OBX_Portfolio_Management_System_(PMS).html` | PMS Dashboard | Institutional Quantitative PMS with HRP dendrogram, GARCH-X / VaR / ES matrix, FMSB 3.0x Friction Guard, Euronext `AtTheOpening` blotter, live `/api/status` & `HALT.lock` sync, and CET session planner. |
-| `run_daily_pipeline.bat` / `setup_windows_tasks.bat` | Automation | Windows Task Scheduler installer (`08:35` & `16:26 CET`) and `wmic`-free daily workflow runner (`morning`, `eod`, `full`, `auto`). |
+| `index.html` & `control_server.py` | Unified Hub `:8080` | Local web cockpit launching all pipeline jobs, serving the Quantitative PMS Dashboard (`/pms`), exposing `/api/status`, `/api/run`, `/api/launch-streamlit`, `/api/halt`, `/api/audit`, and `/api/export-excel`, and launching Streamlit apps (`app.py` `:8501`, `chatbot_app.py` `:8502`, `duckdb_query_and_ab_visualizer.py` `:8503`, `app_spillover_workbench.py` `:8504`). |
+| `OBX_Portfolio_Management_System_(PMS).html` | PMS Dashboard | Institutional Quantitative PMS with two-step 5s Kill Switch & DuckDB `fmsb_audit_log`, VIX vs `25.0` Bullet Graph & `IC(60d)`, Black-Litterman decomposition bar, HRP dendrogram, sortable `Slippage (bps)` table, `09:00:15` Never-Chase button, severity-filtered AI Briefing stream, `Kompakt (1080p)` switch, and `.xlsx`/`.csv` export. |
+| `run_daily_pipeline.bat` / `setup_windows_tasks.bat` | Automation | Windows Task Scheduler installer (`OBX25_Morning_PreOpen` `08:35` & `OBX25_Evening_EOD_Reconcile` `16:26 CET`, Mon–Fri) and `wmic`-free daily workflow runner (`morning`, `eod`, `full`, `auto`). |
 | `start_cockpit.bat` / `start_workbench.bat` | Launchers | Windows one-click launchers for the `:8080` HTML Cockpit and `:8501` Streamlit Research Workbench. |
 
 ---
@@ -111,25 +113,39 @@ The pipeline evaluates five primary hypotheses:
 ## 7. Quick Start
 
 ### Prerequisites
-Python 3.10+ with:
+Python 3.10+ with `requirements.txt`:
 ```powershell
-pip install pandas numpy scipy scikit-learn duckdb streamlit openpyxl yfinance pandas_datareader matplotlib seaborn pyarrow
+pip install -r requirements.txt
 ```
 
-### Run the Full Pipeline
+### Launch the Unified Cockpit & Quantitative PMS (`:8080`)
+Double-click `start_cockpit.bat` or run:
+```powershell
+.\start_cockpit.bat
+```
+- **Unified Cockpit**: **http://127.0.0.1:8080**
+- **Quantitative PMS Dashboard**: **http://127.0.0.1:8080/pms**
+
+### Run the Full Research Pipeline
 ```powershell
 python update_pipeline.py "G:\My Drive\OBX Global Market Spillovers Research" --force
 ```
 
-### Run Automated Integrity Tests
+### Run Automated Integrity & PMS Tests (22 Tests)
 ```powershell
 python -m unittest discover -s "G:\My Drive\OBX Global Market Spillovers Research\tests" -v
 ```
-Tests verify: no duplicate dates or `inf`s, 100% schema alignment across scripts, strict `<= 08:45 CET` cutoff enforcement, constituent basket gap quality, zero `t+1` look-ahead leakage, Memmel/DM math parity, and DuckDB table sync.
+Tests verify: no duplicate dates or `inf`s, 100% schema alignment across scripts, strict `<= 08:45 CET` cutoff enforcement, constituent basket gap quality, zero `t+1` look-ahead leakage, Memmel/DM math parity, DuckDB table & `fmsb_audit_log` sync, Dual-Vault RAG indexing, and Cockpit/PMS HTTP routes (`/pms`, `/api/status`, `/api/audit`, `/api/export-excel`).
 
-### Launch the Streamlit Workbench
+### Launch the Streamlit Research Workbench (`:8501`)
 Double-click `start_workbench.bat` or run:
 ```powershell
 .\start_workbench.bat
 ```
-Then open **http://localhost:8501**.
+Then open **http://localhost:8501** (or launch `:8501`–`:8504` directly from the Unified Cockpit).
+
+### Install Windows 11 Daily Automation (`08:35` & `16:26 CET`)
+```powershell
+.\setup_windows_tasks.bat
+```
+Registers `OBX25_Morning_PreOpen` (`08:35` Mon–Fri) and `OBX25_Evening_EOD_Reconcile` (`16:26` Mon–Fri) in Windows Task Scheduler under `/rl LIMITED` so `G:\My Drive` remains accessible. See [USER_GUIDE.md](USER_GUIDE.md) for full operating instructions.
