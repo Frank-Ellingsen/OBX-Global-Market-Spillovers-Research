@@ -16,11 +16,11 @@
 
 ---
 
-### 2. Auksjonskvalitet & Mikrostruktur
+### 2. Auksjonskvalitet, Mikrostruktur & FMSB (2026) Guardrails
 * **Friction Gatekeeper Multipel:** `5.02x` (Krav: >= 3.00x)
 * **Ordrer Sendt / Fylt:** `7/7` (`AtTheOpening`)
 * **Gjennomsnittlig Auksjonsslippage:** `+2.4 bps`
-* **'Never Chase'-protokoll:** 100 % håndhevet kl. 09:00:15 CET
+* **FMSB Regler 1–5 (NAV/ADV/Collar/VIX/Never-Chase):** 100 % validert og håndhevet kl. 09:00:15 CET
 
 ---
 
@@ -35,4 +35,4 @@
 | MOWI.OL  | BUY         |      538 |             228.52 |        229.2  |       228.57 |            2.4 | FILLED   |
 | FRO.OL   | BUY         |      201 |             470.06 |        471.47 |       470.17 |            2.4 | FILLED   |
 
-*Synkronisert til Excel (`G:\My Drive\OBX Global Market Spillovers Research\07_backtest\obx_portfolio_reconciliation.xlsx`) og DuckDB (`G:\My Drive\OBX Global Market Spillovers Research\obx_spillovers.duckdb`) iht. FMSB (2026).*
+*Synkronisert til Excel (`G:\My Drive\OBX Global Market Spillovers Research\07_backtest\obx_portfolio_reconciliation.xlsx`), DuckDB (`G:\My Drive\OBX Global Market Spillovers Research\obx_spillovers.duckdb`) og Telegram iht. FMSB (2026).*
