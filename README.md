@@ -74,7 +74,9 @@ The pipeline evaluates five primary hypotheses:
 | `update_pipeline.py` | Phase 9 | Checks data freshness, runs incremental/full pipeline refresh when stale (`--force` supported), and syncs research tables into `obx_spillovers.duckdb`. |
 | `agents/orchestrator.py` | Pre-Open `08:45` | Executes the 7-agent CIO hierarchy + optional qualitative `news_and_narrative_agent.py` Black-Litterman posterior & `AtTheOpening` Limit-Collar ticket. |
 | `scripts/daily_scheduler_and_pnl_reconciler.py` | Intraday / `16:25` | Orchestrates `08:35–16:30 CET` auction collar routing, `09:00:15 CET` Never-Chase reconciliation, EOD P&L attribution, and triple-persistence sync (`DuckDB`, `obx_portfolio_reconciliation.xlsx`, CSV, Markdown). |
-| `index.html` & `control_server.py` | Unified Hub `:8080` | Local web cockpit launching all pipeline jobs and Streamlit apps (`app.py` `:8501`, `chatbot_app.py` `:8502`, `duckdb_query_and_ab_visualizer.py` `:8503`, `app_spillover_workbench.py` `:8504`). |
+| `index.html` & `control_server.py` | Unified Hub `:8080` | Local web cockpit launching all pipeline jobs, serving the Quantitative PMS Dashboard (`/pms`), and launching Streamlit apps (`app.py` `:8501`, `chatbot_app.py` `:8502`, `duckdb_query_and_ab_visualizer.py` `:8503`, `app_spillover_workbench.py` `:8504`). |
+| `OBX_Portfolio_Management_System_(PMS).html` | PMS Dashboard | Institutional Quantitative PMS with HRP dendrogram, GARCH-X / VaR / ES matrix, FMSB 3.0x Friction Guard, Euronext `AtTheOpening` blotter, live `/api/status` & `HALT.lock` sync, and CET session planner. |
+| `run_daily_pipeline.bat` / `setup_windows_tasks.bat` | Automation | Windows Task Scheduler installer (`08:35` & `16:26 CET`) and `wmic`-free daily workflow runner (`morning`, `eod`, `full`, `auto`). |
 | `start_cockpit.bat` / `start_workbench.bat` | Launchers | Windows one-click launchers for the `:8080` HTML Cockpit and `:8501` Streamlit Research Workbench. |
 
 ---

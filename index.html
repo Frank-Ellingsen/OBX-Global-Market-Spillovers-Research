@@ -155,6 +155,7 @@
       <div class="subtitle">Strict &le; 08:45 CET Chronology &middot; 25-Constituent Basket &middot; 7-Agent CIO Committee &middot; DuckDB</div>
     </div>
     <div class="header-actions">
+      <a href="OBX_Portfolio_Management_System_(PMS).html" style="text-decoration:none;"><button type="button" class="ok">Open Quantitative PMS Dashboard</button></a>
       <button class="primary" onclick="launchStreamlit('workbench')">Open Streamlit Workbench (:8501)</button>
       <button onclick="launchStreamlit('spillover')">Open Spillover &amp; Agentic UI (:8504)</button>
       <button onclick="launchStreamlit('chatbot')">Open Knowledge Chatbot (:8502)</button>
@@ -549,12 +550,36 @@
       setTimeout(refreshStatus, 1500);
     }
 
+    let haltCountdownTimer = null;
+
     async function toggleHalt() {
-      const armed = document.getElementById('halt-btn').dataset.armed === '1';
+      const haltBtn = document.getElementById('halt-btn');
+      const currentlyHalted = haltBtn.dataset.armed === '1';
+
+      if (!currentlyHalted && haltBtn.dataset.confirming !== '1') {
+        haltBtn.dataset.confirming = '1';
+        let rem = 5;
+        haltBtn.textContent = `Confirm HALT (${rem}s)`;
+        clearInterval(haltCountdownTimer);
+        haltCountdownTimer = setInterval(() => {
+          rem -= 1;
+          if (rem <= 0) {
+            clearInterval(haltCountdownTimer);
+            haltBtn.dataset.confirming = '0';
+            refreshStatus();
+          } else {
+            haltBtn.textContent = `Confirm HALT (${rem}s)`;
+          }
+        }, 1000);
+        return;
+      }
+
+      clearInterval(haltCountdownTimer);
+      haltBtn.dataset.confirming = '0';
       await fetch('/api/halt', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({arm: !armed})
+        body: JSON.stringify({arm: !currentlyHalted, actor: 'INDEX_COCKPIT'})
       });
       refreshStatus();
     }

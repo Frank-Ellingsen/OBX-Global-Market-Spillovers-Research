@@ -22,6 +22,7 @@ venv/
 *.duckdb.wal
 *.pickle
 *.log
+logs/
 chroma_finance_kb/
 finance_knowledge_bank/storage/chroma_finance_kb/
 HALT.lock

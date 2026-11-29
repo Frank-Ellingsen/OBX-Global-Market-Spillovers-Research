@@ -198,6 +198,131 @@ class TestIncorporatedModules(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertTrue(len(at.error) >= 1)
 
+    def test_06_pms_dashboard_batch_scripts_and_cockpit_routes(self):
+        import json
+        import threading
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+        import control_server
+        from rag_engine import FinancialRAGService
+
+        # 1. Verify batch automation scripts exist, avoid deprecated wmic, and target valid modules
+        run_bat = (PROJECT_ROOT / "run_daily_pipeline.bat").read_text(encoding="utf-8")
+        setup_bat = (PROJECT_ROOT / "setup_windows_tasks.bat").read_text(encoding="utf-8")
+        self.assertNotIn("wmic os get", run_bat.lower())
+        self.assertIn(r"scripts\daily_scheduler_and_pnl_reconciler.py", run_bat)
+        self.assertIn(r"finance_knowledge_bank\scripts\update_vectordb.py", run_bat)
+        self.assertIn("run_daily_pipeline.bat", setup_bat)
+
+        # 2. Verify portfolio-manager-best-practice-dashboards.md is in finance_knowledge_bank and indexed in RAG
+        bp_doc = PROJECT_ROOT / "finance_knowledge_bank" / "portfolio-manager-best-practice-dashboards.md"
+        self.assertTrue(bp_doc.exists())
+        rag = FinancialRAGService()
+        hits = rag.hybrid_search("Hierarchical Risk Parity dendrogram Recursive Bisection Stephen Few", top_k=4)
+        self.assertTrue(any("portfolio-manager-best-practice-dashboards.md" in h["content"] for h in hits))
+
+        # 3. Verify Cockpit HTTP server serves /pms (and URL-encoded filename) with security headers + live ledger API
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), control_server.CockpitHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/pms", timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
+                self.assertEqual(resp.headers.get("X-Frame-Options"), "SAMEORIGIN")
+                html = resp.read().decode("utf-8")
+                self.assertNotIn("<api-shim>", html)
+                self.assertIn('command="--sort"', html)
+                self.assertIn('aria-sort="descending"', html)
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/OBX_Portfolio_Management_System_%28PMS%29.html", timeout=5) as resp2:
+                self.assertEqual(resp2.status, 200)
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=5) as api_resp:
+                payload = json.loads(api_resp.read().decode("utf-8"))
+                self.assertIn("daily_pnl_ledger", payload)
+                self.assertIn("daily_orders_blotter", payload)
+                self.assertIn("portfolio_positions", payload)
+                self.assertGreaterEqual(len(payload["daily_pnl_ledger"]), 1)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_07_pms_usability_audit_remediations(self):
+        import json
+        import threading
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+        import control_server
+        from rag_engine import FinancialRAGService
+
+        # 1. Verify simulert-brukertest-pms.md is relocated and indexed in Dual-Vault RAG
+        audit_doc = PROJECT_ROOT / "finance_knowledge_bank" / "simulert-brukertest-pms.md"
+        self.assertTrue(audit_doc.exists())
+        self.assertFalse((PROJECT_ROOT / "simulert-brukertest-pms.md").exists())
+
+        rag = FinancialRAGService()
+        hits = rag.hybrid_search("System Usability Scale H-01 Slide to Halt VIX Slippage", top_k=4)
+        self.assertTrue(any("simulert-brukertest-pms.md" in h["content"] for h in hits))
+
+        # 2. Verify P0-P2 remediations across /pms, /, /api/audit, /api/status, and /api/export-excel
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), control_server.CockpitHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/pms", timeout=5) as resp:
+                pms_html = resp.read().decode("utf-8")
+                self.assertIn('id="kpi-vix-bullet-fill"', pms_html)
+                self.assertIn('id="kpi-ic"', pms_html)
+                self.assertIn('id="bl-decomp-bar"', pms_html)
+                self.assertIn('data-sort-key="slippageBps"', pms_html)
+                self.assertIn('id="compact-mode-switch"', pms_html)
+                self.assertIn("input-switch-polyfill", pms_html)
+                self.assertIn("runUncrossAndNeverChase()", pms_html)
+                self.assertIn("setAuditFilter(", pms_html)
+                self.assertIn("injectIntradayAiBriefing()", pms_html)
+                self.assertIn("exportPortfolioExcel()", pms_html)
+                self.assertIn("killArmTimer", pms_html)
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as idx_resp:
+                idx_html = idx_resp.read().decode("utf-8")
+                self.assertIn("haltCountdownTimer", idx_html)
+
+            audit_req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/audit",
+                data=json.dumps({
+                    "event_type": "UNITTEST_FMSB_CHECK",
+                    "actor": "test_07",
+                    "category": "audit",
+                    "severity": "audit",
+                    "message": "Simulated FMSB usability audit log verification.",
+                }).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(audit_req, timeout=5) as audit_resp:
+                self.assertEqual(audit_resp.status, 200)
+                audit_json = json.loads(audit_resp.read().decode("utf-8"))
+                self.assertTrue(audit_json.get("logged"))
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=5) as st_resp:
+                st_payload = json.loads(st_resp.read().decode("utf-8"))
+                self.assertIn("fmsb_audit_log", st_payload)
+                self.assertTrue(
+                    any(r.get("event_type") == "UNITTEST_FMSB_CHECK" for r in st_payload["fmsb_audit_log"])
+                )
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/export-excel", timeout=5) as xl_resp:
+                self.assertEqual(xl_resp.status, 200)
+                self.assertIn("spreadsheetml.sheet", xl_resp.headers.get("Content-Type", ""))
+                xl_bytes = xl_resp.read()
+                self.assertTrue(xl_bytes.startswith(b"PK"))
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,7 @@ agent cycles, tests, and Streamlit apps locally.
 """
 
 import csv
+import datetime
 import json
 import socket
 import subprocess
@@ -15,7 +16,9 @@ import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
+
+import duckdb
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
@@ -64,6 +67,60 @@ def _read_latest_packet() -> dict | None:
         return None
     lines = [ln.strip() for ln in p.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
     return json.loads(lines[-1]) if lines else None
+
+
+def _record_fmsb_audit(event_type: str, actor: str, category: str, severity: str, message: str) -> bool:
+    """Persists an immutable FMSB (2026) audit record into obx_spillovers.duckdb using a short-lived connection."""
+    db_path = PROJECT_ROOT / "obx_spillovers.duckdb"
+    ts_cet = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    con = None
+    try:
+        con = duckdb.connect(str(db_path))
+        con.execute(
+            """
+            CREATE TABLE IF NOT EXISTS fmsb_audit_log (
+                logged_at VARCHAR,
+                event_type VARCHAR,
+                actor VARCHAR,
+                category VARCHAR,
+                severity VARCHAR,
+                message VARCHAR
+            );
+            """
+        )
+        con.execute(
+            "INSERT INTO fmsb_audit_log VALUES (?, ?, ?, ?, ?, ?);",
+            [ts_cet, event_type, actor, category, severity, message],
+        )
+        return True
+    except Exception:
+        return False
+    finally:
+        if con is not None:
+            con.close()
+
+
+def _read_fmsb_audit(limit: int = 20) -> list[dict]:
+    db_path = PROJECT_ROOT / "obx_spillovers.duckdb"
+    if not db_path.exists():
+        return []
+    con = None
+    try:
+        con = duckdb.connect(str(db_path), read_only=True)
+        tables = {t[0] for t in con.execute("SHOW TABLES").fetchall()}
+        if "fmsb_audit_log" not in tables:
+            return []
+        rows = con.execute(
+            "SELECT logged_at, event_type, actor, category, severity, message FROM fmsb_audit_log ORDER BY logged_at DESC LIMIT ?;",
+            [limit],
+        ).fetchall()
+        cols = ["logged_at", "event_type", "actor", "category", "severity", "message"]
+        return [dict(zip(cols, r)) for r in rows]
+    except Exception:
+        return []
+    finally:
+        if con is not None:
+            con.close()
 
 
 def _start_job(job_id: str) -> dict:
@@ -139,8 +196,12 @@ def _build_status_payload() -> dict:
         "ablation": _read_csv_rows("07_backtest/feature_block_ablation_results.csv"),
         "latest_packet": _read_latest_packet(),
         "blotter": _read_csv_rows("07_backtest/paper_trade_blotter.csv", limit=10),
+        "daily_pnl_ledger": _read_csv_rows("07_backtest/obx_daily_pnl_ledger.csv", limit=10),
+        "daily_orders_blotter": _read_csv_rows("07_backtest/obx_daily_orders_blotter.csv", limit=14),
+        "portfolio_positions": _read_csv_rows("07_backtest/obx_portfolio_positions.csv", limit=14),
         "tax_ledger": _read_csv_rows("07_backtest/tax_ledger_summary.csv"),
         "drift_audit": _read_csv_rows("07_backtest/drift_audit_summary.csv"),
+        "fmsb_audit_log": _read_fmsb_audit(limit=20),
         "jobs": {
             jid: {"status": st["status"], "returncode": st["returncode"], "log": "".join(st["lines"][-80:])}
             for jid, st in _JOBS.items()
@@ -149,28 +210,59 @@ def _build_status_payload() -> dict:
 
 
 class CockpitHandler(BaseHTTPRequestHandler):
+    def _send_security_headers(self) -> None:
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("Permissions-Policy", "camera=(), geolocation=(), microphone=()")
+
     def _send_json(self, code: int, payload: dict) -> None:
         raw = json.dumps(payload).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self._send_security_headers()
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
+
+    def _send_html_file(self, html_path: Path) -> None:
+        html_bytes = html_path.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self._send_security_headers()
+        self.send_header("Content-Length", str(len(html_bytes)))
+        self.end_headers()
+        self.wfile.write(html_bytes)
 
     def log_message(self, format: str, *args) -> None:
         pass
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
-        if parsed.path in ("/", "/index.html"):
-            html_bytes = (PROJECT_ROOT / "index.html").read_bytes()
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(html_bytes)))
-            self.end_headers()
-            self.wfile.write(html_bytes)
-        elif parsed.path == "/api/status":
+        decoded_path = unquote(parsed.path)
+        if decoded_path in ("/", "/index.html"):
+            self._send_html_file(PROJECT_ROOT / "index.html")
+        elif decoded_path in ("/pms", "/pms.html", "/OBX_Portfolio_Management_System_(PMS).html"):
+            pms_path = PROJECT_ROOT / "OBX_Portfolio_Management_System_(PMS).html"
+            if pms_path.exists():
+                self._send_html_file(pms_path)
+            else:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "PMS HTML not found"})
+        elif decoded_path == "/api/status":
             self._send_json(HTTPStatus.OK, _build_status_payload())
+        elif decoded_path == "/api/export-excel":
+            xlsx_path = PROJECT_ROOT / "07_backtest" / "obx_portfolio_reconciliation.xlsx"
+            if xlsx_path.exists():
+                raw_xlsx = xlsx_path.read_bytes()
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                self.send_header("Content-Disposition", 'attachment; filename="obx_portfolio_reconciliation.xlsx"')
+                self._send_security_headers()
+                self.send_header("Content-Length", str(len(raw_xlsx)))
+                self.end_headers()
+                self.wfile.write(raw_xlsx)
+            else:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Excel reconciliation workbook not found"})
         else:
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 
@@ -188,11 +280,23 @@ class CockpitHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, res)
             elif parsed.path == "/api/halt":
                 halt_path = PROJECT_ROOT / "HALT.lock"
+                actor = str(body.get("actor", "COCKPIT_OPERATOR"))
                 if body.get("arm"):
-                    halt_path.write_text("HALTED via index.html Cockpit\n", encoding="utf-8")
+                    halt_path.write_text(f"HALTED by {actor}\n", encoding="utf-8")
+                    _record_fmsb_audit("KILL_SWITCH_ARMED", actor, "Fiduciary/Audit", "CRITICAL", "Emergency Kill Switch armed; HALT.lock created and outbound API throttled.")
                 else:
                     halt_path.unlink(missing_ok=True)
+                    _record_fmsb_audit("KILL_SWITCH_DISARMED", actor, "Fiduciary/Audit", "INFO", "Emergency Kill Switch disarmed; HALT.lock cleared.")
                 self._send_json(HTTPStatus.OK, {"halt_active": halt_path.exists()})
+            elif parsed.path == "/api/audit":
+                ok = _record_fmsb_audit(
+                    event_type=str(body.get("event_type", "PMS_EVENT")),
+                    actor=str(body.get("actor", "PMS_DESK")),
+                    category=str(body.get("category", "Fiduciary/Audit")),
+                    severity=str(body.get("severity", "INFO")),
+                    message=str(body.get("message", "")),
+                )
+                self._send_json(HTTPStatus.OK, {"logged": ok})
             else:
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
         except Exception as e:

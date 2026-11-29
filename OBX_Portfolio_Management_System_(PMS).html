@@ -1,0 +1,3006 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="dashboard">
+  <meta name="design-style" content="aurora">
+  <title>OBX25 Kvantitativt Porteføljeforvaltningssystem (PMS)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* Page and surfaces: deep oceanic slate steps */
+      --background: #0c1214;
+      --surface-container-low: #111a1e;
+      --surface-container: #152024;
+      --surface-container-high: #1c2a30;
+
+      /* Text */
+      --on-surface: #edf3f5;
+      --on-surface-variant: #94a8b0;
+
+      /* Borders */
+      --outline: #38515c;
+      --outline-variant: #213138;
+
+      /* Accents */
+      --primary: #63c7d6;
+      --on-primary: #081214;
+      --primary-container: #163840;
+      --on-primary-container: #c7f0f7;
+      --secondary: #5d7882;
+      --tertiary: #87d69b;
+      --error: #f27474;
+      --on-error: #1a0606;
+
+      /* Data series */
+      --data-1: #63c7d6;
+      --data-2: #87d69b;
+      --data-3: #e8b954;
+      --data-4: #f08c70;
+      --data-context: #415861;
+
+      /* Fonts */
+      --font-headline: 'Instrument Sans', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      /* Style effects */
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #162226 0%, #111a1e 100%);
+      --panel-alert-gradient: linear-gradient(180deg, #2a1719 0%, #191113 100%);
+      --heading-tracking: -0.025em;
+      --label-tracking: 0.06em;
+      --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+      --sage-border: color-mix(in srgb, var(--tertiary) 35%, transparent);
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+      --cyan-border: color-mix(in srgb, var(--primary) 38%, transparent);
+      --amber-tint: color-mix(in srgb, var(--data-3) 14%, transparent);
+      --amber-border: color-mix(in srgb, var(--data-3) 38%, transparent);
+      --error-tint: color-mix(in srgb, var(--error) 14%, transparent);
+      --error-border: color-mix(in srgb, var(--error) 42%, transparent);
+      --area-fill-1: color-mix(in srgb, var(--data-1) 12%, transparent);
+      --area-fill-2: color-mix(in srgb, var(--data-2) 12%, transparent);
+
+      /* Shared semantic tokens */
+      --positive: var(--tertiary);
+      --warning: var(--data-3);
+      --focus: var(--primary);
+
+      /* Type scale (Dashboard / Data Explorer) */
+      --display-size: clamp(1.65rem, 1.35rem + 1.1vw, 2.15rem);
+      --headline-size: clamp(1.1875rem, 1.05rem + 0.45vw, 1.4rem);
+      --subhead-size: clamp(1.02rem, 0.96rem + 0.2vw, 1.125rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.12vw, 0.975rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1380px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Header */
+    .pms-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--space-md);
+      padding-bottom: var(--space-md);
+      border-bottom: var(--hairline);
+    }
+    .pms-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      max-width: 72ch;
+    }
+    .pms-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.1;
+      color: var(--on-surface);
+    }
+    .pms-subtitle {
+      margin: 0;
+      color: var(--on-surface-variant);
+      font-size: var(--body-size);
+    }
+    .pms-controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: var(--space-sm);
+    }
+
+    /* Form Controls */
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+      color: var(--on-surface-variant);
+    }
+    .control-input, .control-select {
+      height: 44px;
+      background-color: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: 0 var(--space-md);
+      font-family: var(--font-label);
+      font-size: 0.875rem;
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .control-select {
+      padding-right: var(--space-xl);
+      cursor: pointer;
+    }
+    .control-input:hover, .control-select:hover {
+      background-color: var(--surface-container-low);
+      box-shadow: inset 0 0 0 1px var(--outline);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      border-radius: var(--rounded);
+      border: 1px solid transparent;
+      font-family: var(--font-headline);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--on-primary);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--on-primary-container);
+    }
+    .btn-secondary {
+      background-color: transparent;
+      border: var(--hairline-strong);
+      color: var(--on-surface);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--surface-container-high);
+    }
+    .btn-buy {
+      background-color: var(--sage-tint);
+      border: 1px solid var(--sage-border);
+      color: var(--tertiary);
+      width: 100%;
+    }
+    .btn-buy:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--tertiary) 22%, transparent);
+    }
+    .btn-sell {
+      background-color: var(--error-tint);
+      border: 1px solid var(--error-border);
+      color: var(--error);
+      width: 100%;
+    }
+    .btn-sell:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--error) 22%, transparent);
+    }
+    .btn-danger {
+      background-color: var(--error);
+      color: var(--on-error);
+    }
+    .btn-danger:hover:not(:disabled) {
+      box-shadow: 0 0 0 2px var(--error-border);
+    }
+    .btn-danger-armed {
+      background-color: var(--error-tint);
+      border: 1px solid var(--error);
+      color: var(--error);
+    }
+    .btn-sm {
+      min-height: 36px;
+      padding: 0 var(--space-sm);
+      font-size: 0.75rem;
+      font-family: var(--font-label);
+    }
+
+    /* Segmented Pills & Filters */
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .pill-btn {
+      min-height: 36px;
+      padding: 0 var(--space-sm);
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background-color: var(--background);
+      color: var(--on-surface-variant);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .pill-btn:hover {
+      background-color: var(--surface-container-high);
+      color: var(--on-surface);
+    }
+    .pill-btn[aria-pressed="true"],
+    .pill-btn.active {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: var(--cyan-border);
+    }
+
+    /* Panels & Typography */
+    .panel {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+    .panel-alert {
+      background: var(--panel-alert-gradient);
+      border: 1px solid var(--error-border);
+    }
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-sm);
+      border-bottom: var(--hairline);
+    }
+    .section-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.15;
+      color: var(--on-surface);
+    }
+    .section-desc {
+      margin: var(--space-xs) 0 0;
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+    }
+    .data-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+
+    /* Halt Banner */
+    .halt-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+      padding: var(--space-md) var(--space-lg);
+      background-color: var(--error-tint);
+      border: 1px solid var(--error);
+      border-radius: var(--rounded-lg);
+      color: var(--on-surface);
+    }
+    .halt-banner.visible {
+      display: flex;
+    }
+
+    /* KPI Top Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .kpi-tile {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .kpi-value {
+      font-family: var(--font-headline);
+      font-size: clamp(1.5rem, 1.25rem + 0.8vw, 1.95rem);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.1;
+      color: var(--on-surface);
+    }
+    .kpi-delta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+    .text-pos { color: var(--tertiary); }
+    .text-neg { color: var(--error); }
+    .text-warn { color: var(--data-3); }
+    .text-cyan { color: var(--primary); }
+    .text-muted { color: var(--on-surface-variant); }
+
+    /* Status Chips */
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px var(--space-sm);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .chip-sage {
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border: 1px solid var(--sage-border);
+    }
+    .chip-cyan {
+      background: var(--cyan-tint);
+      color: var(--primary);
+      border: 1px solid var(--cyan-border);
+    }
+    .chip-amber {
+      background: var(--amber-tint);
+      color: var(--data-3);
+      border: 1px solid var(--amber-border);
+    }
+    .chip-error {
+      background: var(--error-tint);
+      color: var(--error);
+      border: 1px solid var(--error-border);
+    }
+    .chip-neutral {
+      background: var(--surface-container-high);
+      color: var(--on-surface-variant);
+      border: var(--hairline);
+    }
+
+    /* Bento Asymmetric Rows */
+    .bento-asym-1 {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+    }
+    .bento-asym-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+    }
+    .bento-equal {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+    }
+    .bento-blotter {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+      gap: var(--space-lg);
+    }
+
+    /* Chart containers */
+    .chart-box {
+      position: relative;
+      width: 100%;
+      min-height: 290px;
+      height: 290px;
+    }
+    .chart-box-sm {
+      position: relative;
+      width: 100%;
+      min-height: 240px;
+      height: 240px;
+    }
+
+    /* Spillover Cards */
+    .spillover-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+      gap: var(--space-sm);
+    }
+    .well {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+    .spillover-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .spillover-val {
+      font-family: var(--font-label);
+      font-size: 1.05rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+    }
+    .forecast-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-sm);
+      padding-top: var(--space-sm);
+      border-top: var(--hairline);
+    }
+
+    /* HRP Dendrogram & Sector Cards */
+    .dendro-wrap {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm);
+      overflow-x: auto;
+    }
+    .dendro-svg {
+      width: 100%;
+      min-width: 500px;
+      height: auto;
+      display: block;
+    }
+    .dendro-node-btn {
+      cursor: pointer;
+    }
+    .sector-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+      gap: var(--space-sm);
+    }
+    .sector-card {
+      text-align: left;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .sector-card:hover {
+      background: var(--surface-container-high);
+    }
+    .sector-card.selected {
+      background: var(--primary-container);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+
+    /* Tables */
+    .table-scroll {
+      overflow-x: auto;
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      background: var(--background);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--hairline);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      background: var(--surface-container-low);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+      color: var(--on-surface-variant);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    th.num, td.num {
+      text-align: right;
+      font-family: var(--font-label);
+      font-size: 0.84rem;
+    }
+    th:has(> .sort-btn) {
+      padding: 0;
+    }
+    .sort-btn {
+      background: none;
+      border: none;
+      width: 100%;
+      min-height: 36px;
+      padding: var(--space-sm) var(--space-md);
+      color: inherit;
+      font: inherit;
+      text-transform: inherit;
+      letter-spacing: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 4px;
+    }
+    th.num > .sort-btn {
+      justify-content: flex-end;
+    }
+    .sort-btn:hover { color: var(--primary); }
+    th[aria-sort="ascending"] .sort-indicator::after {
+      content: " ▲";
+      color: var(--primary);
+      font-size: 0.68rem;
+    }
+    th[aria-sort="descending"] .sort-indicator::after {
+      content: " ▼";
+      color: var(--primary);
+      font-size: 0.68rem;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+    tbody tr {
+      transition: background-color var(--dur-micro) var(--ease-out);
+      cursor: pointer;
+    }
+    tbody tr:hover {
+      background-color: var(--surface-container-low);
+    }
+    tbody tr.selected-row {
+      background-color: var(--primary-container);
+    }
+
+    /* Order Entry Side-by-Side (Never Toggles) */
+    .order-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .order-side-card {
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .order-side-buy {
+      background: color-mix(in srgb, var(--tertiary) 6%, var(--background));
+      border: 1px solid var(--sage-border);
+    }
+    .order-side-sell {
+      background: color-mix(in srgb, var(--error) 6%, var(--background));
+      border: 1px solid var(--error-border);
+    }
+
+    .friction-meter {
+      height: 8px;
+      width: 100%;
+      background: var(--surface-container-high);
+      border-radius: var(--rounded-full);
+      overflow: hidden;
+      position: relative;
+    }
+    .friction-fill {
+      height: 100%;
+      border-radius: var(--rounded-full);
+      transition: width var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+    }
+
+    /* Risk Metrics Grid */
+    .risk-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+      gap: var(--space-sm);
+    }
+    .risk-subcard {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* Audit log & Planner */
+    .audit-list, .planner-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      max-height: 320px;
+      overflow-y: auto;
+    }
+    .audit-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: var(--space-sm);
+      padding: var(--space-sm);
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      font-size: 0.84rem;
+    }
+    .planner-row {
+      display: grid;
+      grid-template-columns: auto 66px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .planner-row.done {
+      opacity: 0.65;
+    }
+    .planner-row.done .planner-title {
+      text-decoration: line-through;
+    }
+    .planner-check {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Inline range slider */
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Footer */
+    .pms-footer {
+      border-top: var(--hairline);
+      padding-top: var(--space-md);
+      color: var(--on-surface-variant);
+      font-size: 0.8125rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--space-md);
+    }
+
+    @media (max-width: 1024px) {
+      .bento-asym-1,
+      .bento-asym-2,
+      .bento-equal,
+      .bento-blotter {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-sm);
+        gap: var(--space-md);
+      }
+      .order-form-grid {
+        grid-template-columns: 1fr;
+      }
+      .forecast-strip {
+        grid-template-columns: 1fr;
+      }
+      .planner-row {
+        grid-template-columns: auto 56px minmax(0, 1fr);
+      }
+    }
+
+    @keyframes haltPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(242, 116, 116, 0.45); border-color: var(--error); }
+      50% { box-shadow: 0 0 18px 2px rgba(242, 116, 116, 0.35); border-color: #ff9c9c; }
+    }
+    .halt-banner.visible {
+      animation: haltPulse 2s infinite var(--ease-in-out);
+    }
+
+    /* H-02: Stephen Few Bullet Graph for VIX vs 25.0 Stress Threshold */
+    .vix-bullet-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-top: 4px;
+    }
+    .vix-bullet-track {
+      position: relative;
+      height: 8px;
+      width: 100%;
+      background: linear-gradient(90deg, rgba(135, 214, 155, 0.16) 0%, rgba(232, 185, 84, 0.18) 71.4%, rgba(242, 116, 116, 0.25) 71.4%, rgba(242, 116, 116, 0.32) 100%);
+      border-radius: var(--rounded-full);
+      border: 1px solid var(--outline-variant);
+      overflow: visible;
+    }
+    .vix-bullet-fill {
+      height: 100%;
+      border-radius: var(--rounded-full);
+      transition: width var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+    }
+    .vix-bullet-marker {
+      position: absolute;
+      left: 71.4%;
+      top: -3px;
+      bottom: -3px;
+      width: 2px;
+      background-color: var(--error);
+    }
+
+    /* H-05 & CRO Persona: Distinct left-border severity accents in AI Briefing & Audit Stream */
+    .audit-row.sev-critical { border-left: 3px solid var(--error); background: color-mix(in srgb, var(--error) 7%, var(--background)); }
+    .audit-row.sev-action { border-left: 3px solid var(--data-3); }
+    .audit-row.sev-audit { border-left: 3px solid var(--primary); }
+    .audit-row.sev-macro { border-left: 3px solid var(--tertiary); }
+
+    /* H-04: Accessible Compact Mode Switch & 1080p Density Overrides */
+    .compact-switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 var(--space-sm);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      background-color: var(--background);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    input[type="checkbox"][switch] {
+      accent-color: var(--primary);
+      margin: 0;
+      cursor: pointer;
+    }
+    input[type="checkbox"][switch]:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 4px;
+    }
+    body.compact-mode .page-grid {
+      gap: 0.65rem;
+      padding: 0.65rem 1rem;
+    }
+    body.compact-mode .panel {
+      padding: 0.7rem 0.9rem;
+      gap: 0.5rem;
+    }
+    body.compact-mode .kpi-tile {
+      padding: 0.5rem 0.75rem;
+    }
+    body.compact-mode th,
+    body.compact-mode td {
+      padding: 6px 8px;
+    }
+    body.compact-mode th:has(> .sort-btn) {
+      padding: 0;
+    }
+    body.compact-mode .sort-btn {
+      min-height: 28px;
+      padding: 6px 8px;
+    }
+    body.compact-mode .chart-box {
+      min-height: 210px;
+      height: 210px;
+    }
+    body.compact-mode .chart-box-sm {
+      min-height: 180px;
+      height: 180px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .halt-banner.visible {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+    <!-- Top Header -->
+    <header class="pms-header">
+      <div class="pms-title-wrap">
+        <h1 class="pms-title">OBX25 Kvantitativt Porteføljeforvaltningssystem</h1>
+        <p class="pms-subtitle">
+          Institusjonell overvåking av porteføljen med globale spillovers (08:45 CET cutoff), Hierarchical Risk Parity (HRP), GARCH-X betinget volatilitet og FMSB-kompatibel Euronext åpningsauksjon.
+        </p>
+      </div>
+      <div class="pms-controls-bar">
+        <a href="index.html" class="btn btn-secondary" style="text-decoration: none;">
+          &larr; Cockpit &amp; Runner
+        </a>
+        <span id="backend-status-chip" class="chip chip-neutral">Modus: Frittstående</span>
+        <label class="compact-switch-label" for="compact-mode-switch">
+          <span>Kompakt (1080p)</span>
+          <input id="compact-mode-switch" type="checkbox" switch onchange="toggleCompactMode(this.checked)">
+        </label>
+        <div class="field-group">
+          <label class="field-label" for="regime-select">Makro- &amp; Spillover-regime</label>
+          <select id="regime-select" class="control-select" onchange="setRegime(this.value)">
+            <option value="baseline">Baseline (Normal økt · 08:45 CET)</option>
+            <option value="brent_shock">Brent-sjokk (+4,2 % · Energi-spillover)</option>
+            <option value="vix_spike">US VIX-spike (+5,8 pt · Risk-Off)</option>
+            <option value="nok_weak">USD/NOK-svekkelse (+1,9 % · Eksportløft)</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-secondary" onclick="exportPortfolioExcel()">
+          <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+          Eksporter Excel
+        </button>
+        <button type="button" class="btn btn-secondary" onclick="exportPortfolioCsv()">
+          <i data-lucide="download" aria-hidden="true"></i>
+          Eksporter CSV
+        </button>
+        <button type="button" class="btn btn-secondary" id="reset-state-btn" onclick="resetWorkspaceState(this)">
+          Tilbakestill økt
+        </button>
+      </div>
+    </header>
+
+    <!-- Kill Switch Active Halt Banner -->
+    <section id="halt-banner" class="halt-banner" role="alert" aria-live="assertive">
+      <div>
+        <strong class="text-neg" style="font-family: var(--font-headline); font-size: 1.05rem;">
+          SYSTEM HALTET — NØDSTOPP (KILL SWITCH) AKTIVERT · SAXO OPENAPI STRUPET
+        </strong>
+        <p style="margin: 2px 0 0; font-size: 0.875rem; color: var(--on-surface-variant);">
+          Alle arbeidende AtTheOpening-ordrer er kansellert, utgående API-ruting er blokkert på nettverkslaget, og hendelsen er loggført i DuckDB (fmsb_audit_log).
+        </p>
+      </div>
+      <button type="button" class="btn btn-primary" onclick="disengageKillSwitch()">
+        Lås opp &amp; gjenoppta drift
+      </button>
+    </section>
+
+    <!-- Top-Line KPI Strip -->
+    <section aria-label="Nøkkeltall for porteføljen" class="kpi-grid">
+      <article class="kpi-tile">
+        <span class="data-label">Sanntids NAV (MNOK)</span>
+        <div class="kpi-value" id="kpi-nav">142,85</div>
+        <div class="kpi-delta">
+          <span class="text-pos" id="kpi-nav-ytd">+14,24 % YTD</span>
+          <span class="text-muted">Bench: OBX25</span>
+        </div>
+      </article>
+
+      <article class="kpi-tile">
+        <span class="data-label">Daglig P&amp;L (Real. / Ureal.)</span>
+        <div class="kpi-value text-pos" id="kpi-pnl-total">+1,84 MNOK</div>
+        <div class="kpi-delta">
+          <span class="text-pos" id="kpi-pnl-real">Real: +0,62M</span>
+          <span class="text-cyan" id="kpi-pnl-unreal">Ureal: +1,22M</span>
+        </div>
+      </article>
+
+      <article class="kpi-tile">
+        <span class="data-label">Daglig Alpha &amp; Rullende IC</span>
+        <div class="kpi-value text-pos" id="kpi-alpha-bps">+28,4 bps</div>
+        <div class="kpi-delta">
+          <span class="text-cyan" id="kpi-ic">IC(60d): +0,485</span>
+          <span class="text-pos" id="kpi-sharpe">Sharpe: 1,68</span>
+          <span class="text-muted" id="kpi-dsr">DSR: 0,94</span>
+        </div>
+      </article>
+
+      <article class="kpi-tile">
+        <span class="data-label">Eksponering (Brutto / Netto)</span>
+        <div class="kpi-value" id="kpi-exposure">118,4 % / 92,6 %</div>
+        <div class="kpi-delta">
+          <span class="text-pos" id="kpi-long-exp">Long: 105,5 %</span>
+          <span class="text-neg" id="kpi-short-exp">Short: -12,9 %</span>
+        </div>
+      </article>
+
+      <article class="kpi-tile">
+        <span class="data-label">GARCH-X Vol / VIX Stressbuffer</span>
+        <div class="kpi-value text-warn" id="kpi-garch-var">13,8 % / 1,92M</div>
+        <div class="kpi-delta">
+          <span class="text-neg" id="kpi-mdd">MDD: -4,18 %</span>
+          <span class="text-muted" id="kpi-es">ES99: 2,68M</span>
+        </div>
+        <div class="vix-bullet-wrap" aria-label="VIX risikobuffer mot krisegrense 25,0">
+          <div class="vix-bullet-track">
+            <div id="kpi-vix-bullet-fill" class="vix-bullet-fill" style="width: 44%; background-color: var(--tertiary);"></div>
+            <div class="vix-bullet-marker" title="Krisegrense VIX = 25,0"></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-family: var(--font-label); font-size: 0.7rem;">
+            <span id="kpi-vix-now" class="text-muted">VIX: 15,4</span>
+            <span id="kpi-vix-buffer-txt" class="text-pos">Buffer til 25,0: +9,6 pt</span>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Band 1: NAV & Alpha Chart + Global Spillover Chronology -->
+    <section class="bento-asym-1">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="section-title">NAV-utvikling &amp; Kumulativ Alpha</h2>
+            <p class="section-desc">Porteføljens verdijusterte utvikling mot OBX25 Total Return (indeksert = 100).</p>
+          </div>
+          <div class="pill-group" role="group" aria-label="Tidshorisont for avkastningsgraf">
+            <button type="button" class="pill-btn active" id="tf-intraday" onclick="setTimeframe('intraday')">Intradag</button>
+            <button type="button" class="pill-btn" id="tf-1m" onclick="setTimeframe('1m')">1M</button>
+            <button type="button" class="pill-btn" id="tf-3m" onclick="setTimeframe('3m')">3M</button>
+            <button type="button" class="pill-btn" id="tf-ytd" onclick="setTimeframe('ytd')">YTD</button>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="navChart"></canvas>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="section-title">Globale Spillovers (08:45 CET Cutoff)</h2>
+            <p class="section-desc">Streng kronologisk informasjonssikring uten look-ahead bias før OBX-åpning.</p>
+          </div>
+          <span class="chip chip-cyan" id="cutoff-badge">Cutoff låst 08:45 CET</span>
+        </div>
+        <div class="spillover-grid" id="spillover-grid"></div>
+        <div class="forecast-strip">
+          <div class="risk-subcard">
+            <span class="data-label">Ridge Gap-estimat</span>
+            <strong class="spillover-val text-pos" id="ridge-gap-val">+0,46 %</strong>
+            <span class="data-label" id="ridge-dir-prob">P(Gap ≥ 0): 68 %</span>
+          </div>
+          <div class="risk-subcard">
+            <span class="data-label">GARCH-X ΔVol</span>
+            <strong class="spillover-val text-warn" id="garch-delta-vol">+1,70 %</strong>
+            <span class="data-label">Betinget σ(t)</span>
+          </div>
+          <div class="risk-subcard">
+            <span class="data-label">Overnight/Intraday</span>
+            <strong class="spillover-val text-cyan" id="overnight-skew">+0,31 %</strong>
+            <span class="data-label">Institusjonell momentum</span>
+          </div>
+        </div>
+        <div class="well" id="bl-decomp-bar" style="padding: var(--space-sm) var(--space-md); font-family: var(--font-label); font-size: 0.78rem; color: var(--on-surface-variant);">
+          Black-Litterman bro: M5 Prior <strong class="text-pos">+76,6 bps</strong> + Agentkomité <strong class="text-warn">-5,0 bps</strong> (vekt 26 %) &rarr; Posterior <strong class="text-cyan">+75,3 bps</strong> (5,02x &ge; 3,0x) · Energi HRP 22,4 % (&lt; 35 % tak)
+        </div>
+      </div>
+    </section>
+
+    <!-- Band 2: Hierarchical Risk Parity (HRP) Clustering & Sector Weights -->
+    <section class="bento-asym-2">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="section-title">HRP Klyngehierarki (Dendrogram)</h2>
+            <p class="section-desc">
+              Korrelasjonsavstand d<sub>ij</sub> = √((1 − ρ<sub>ij</sub>) / 2) og rekursiv biseksjon uten matriseinversjon. Klikk en sektor for å filtrere posisjoner.
+            </p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="selectSectorFilter('Alle')">Vis alle sektorer</button>
+        </div>
+        <div class="dendro-wrap">
+          <svg class="dendro-svg" viewBox="0 0 640 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hierarchical Risk Parity dendrogram for OBX25-sektorer">
+            <!-- Height axis -->
+            <line x1="48" y1="22" x2="48" y2="205" stroke="var(--outline)" stroke-width="1" />
+            <text x="12" y="28" fill="var(--on-surface-variant)" font-family="Geist Mono, monospace" font-size="10">d=0.95</text>
+            <text x="12" y="88" fill="var(--on-surface-variant)" font-family="Geist Mono, monospace" font-size="10">d=0.65</text>
+            <text x="12" y="148" fill="var(--on-surface-variant)" font-family="Geist Mono, monospace" font-size="10">d=0.35</text>
+            <text x="12" y="205" fill="var(--on-surface-variant)" font-family="Geist Mono, monospace" font-size="10">d=0.10</text>
+            <line x1="48" y1="25" x2="620" y2="25" stroke="var(--outline-variant)" stroke-dasharray="3 3" stroke-width="1" />
+            <line x1="48" y1="85" x2="620" y2="85" stroke="var(--outline-variant)" stroke-dasharray="3 3" stroke-width="1" />
+            <line x1="48" y1="145" x2="620" y2="145" stroke="var(--outline-variant)" stroke-dasharray="3 3" stroke-width="1" />
+
+            <!-- Root split -->
+            <path d="M 185 110 L 185 38 L 495 38 L 495 140" fill="none" stroke="var(--primary)" stroke-width="2" />
+            <circle cx="340" cy="38" r="4" fill="var(--primary)" />
+            <text x="348" y="34" fill="var(--primary)" font-family="Geist Mono, monospace" font-size="10">α = 0,62 / 0,38</text>
+
+            <!-- Left giant branch: Syklisk / Makro (Energi + Shipping + Industri + Finans) -->
+            <path d="M 110 155 L 110 110 L 295 110 L 295 128" fill="none" stroke="var(--data-3)" stroke-width="2" />
+            <!-- Energi + Shipping -->
+            <path d="M 85 198 L 85 155 L 155 155 L 155 198" fill="none" stroke="var(--data-4)" stroke-width="2" />
+            <!-- Finans + Industri -->
+            <path d="M 245 198 L 245 128 L 355 128 L 355 198" fill="none" stroke="var(--data-1)" stroke-width="2" />
+
+            <!-- Right isolated diversification branch: Defensiv / Sjømat -->
+            <path d="M 495 140 L 495 198" fill="none" stroke="var(--tertiary)" stroke-width="2.5" />
+            <path d="M 455 198 L 455 162 L 545 162 L 545 198" fill="none" stroke="var(--tertiary)" stroke-width="2" />
+
+            <!-- Clickable Sector Leaf Nodes -->
+            <g class="dendro-node-btn" onclick="selectSectorFilter('Energi')" tabindex="0" role="button" aria-label="Filtrer på Energi">
+              <rect x="44" y="198" width="84" height="36" rx="6" fill="var(--surface-container-high)" stroke="var(--data-4)" stroke-width="1.5" />
+              <text x="86" y="214" text-anchor="middle" fill="var(--on-surface)" font-family="Instrument Sans, sans-serif" font-size="11" font-weight="600">Energi</text>
+              <text x="86" y="228" text-anchor="middle" fill="var(--data-4)" font-family="Geist Mono, monospace" font-size="10" id="svg-w-Energi">22,4 %</text>
+            </g>
+
+            <g class="dendro-node-btn" onclick="selectSectorFilter('Shipping')" tabindex="0" role="button" aria-label="Filtrer på Shipping">
+              <rect x="134" y="198" width="84" height="36" rx="6" fill="var(--surface-container-high)" stroke="var(--data-3)" stroke-width="1.5" />
+              <text x="176" y="214" text-anchor="middle" fill="var(--on-surface)" font-family="Instrument Sans, sans-serif" font-size="11" font-weight="600">Shipping</text>
+              <text x="176" y="228" text-anchor="middle" fill="var(--data-3)" font-family="Geist Mono, monospace" font-size="10" id="svg-w-Shipping">11,8 %</text>
+            </g>
+
+            <g class="dendro-node-btn" onclick="selectSectorFilter('Finans')" tabindex="0" role="button" aria-label="Filtrer på Finans">
+              <rect x="224" y="198" width="84" height="36" rx="6" fill="var(--surface-container-high)" stroke="var(--primary)" stroke-width="1.5" />
+              <text x="266" y="214" text-anchor="middle" fill="var(--on-surface)" font-family="Instrument Sans, sans-serif" font-size="11" font-weight="600">Finans</text>
+              <text x="266" y="228" text-anchor="middle" fill="var(--primary)" font-family="Geist Mono, monospace" font-size="10" id="svg-w-Finans">21,5 %</text>
+            </g>
+
+            <g class="dendro-node-btn" onclick="selectSectorFilter('Industri')" tabindex="0" role="button" aria-label="Filtrer på Industri">
+              <rect x="314" y="198" width="84" height="36" rx="6" fill="var(--surface-container-high)" stroke="var(--primary)" stroke-width="1.5" />
+              <text x="356" y="214" text-anchor="middle" fill="var(--on-surface)" font-family="Instrument Sans, sans-serif" font-size="11" font-weight="600">Industri</text>
+              <text x="356" y="228" text-anchor="middle" fill="var(--primary)" font-family="Geist Mono, monospace" font-size="10" id="svg-w-Industri">19,1 %</text>
+            </g>
+
+            <g class="dendro-node-btn" onclick="selectSectorFilter('Sjømat')" tabindex="0" role="button" aria-label="Filtrer på Sjømat">
+              <rect x="436" y="198" width="126" height="36" rx="6" fill="var(--surface-container-high)" stroke="var(--tertiary)" stroke-width="1.5" />
+              <text x="499" y="214" text-anchor="middle" fill="var(--on-surface)" font-family="Instrument Sans, sans-serif" font-size="11" font-weight="600">Sjømat (Isolert)</text>
+              <text x="499" y="228" text-anchor="middle" fill="var(--tertiary)" font-family="Geist Mono, monospace" font-size="10" id="svg-w-Sjømat">25,2 %</text>
+            </g>
+          </svg>
+        </div>
+        <div class="sector-list" id="sector-cards"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="section-title">Sektorvekting &amp; Allokeringsmodell</h2>
+            <p class="section-desc">Sammenligning av HRP-vekter mot HERC (CVaR), 1/N og OBX25 markedsvekt.</p>
+          </div>
+          <div class="pill-group" role="group" aria-label="Velg referansemodell for vekting">
+            <button type="button" class="pill-btn active" id="alloc-hrp" onclick="setAllocBenchmark('herc')">HRP vs HERC</button>
+            <button type="button" class="pill-btn" id="alloc-obx" onclick="setAllocBenchmark('obx')">HRP vs OBX</button>
+            <button type="button" class="pill-btn" id="alloc-eq" onclick="setAllocBenchmark('eq')">HRP vs 1/N</button>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="hrpChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Band 3: OBX25 Positions & Exposure Matrix -->
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="section-title">Posisjonsoversikt &amp; Eksponering (OBX25)</h2>
+          <p class="section-desc">
+            Klikk en rad for å laste aksjen inn i FMSB Friksjonsvakt &amp; Euronext åpningsauksjonsblotter.
+          </p>
+        </div>
+        <div class="pms-controls-bar">
+          <div class="pill-group" id="sector-filter-pills" role="group" aria-label="Filtrer på sektor"></div>
+          <div class="pill-group" role="group" aria-label="Filtrer på posisjonsretning">
+            <button type="button" class="pill-btn active" id="dir-all" onclick="setDirectionFilter('Alle')">Alle</button>
+            <button type="button" class="pill-btn" id="dir-long" onclick="setDirectionFilter('LONG')">Long</button>
+            <button type="button" class="pill-btn" id="dir-short" onclick="setDirectionFilter('SHORT')">Short</button>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="pos-search">Søk ticker</label>
+            <input type="text" id="pos-search" class="control-input" style="width: 140px;" oninput="setSearchQuery(this.value)" placeholder="f.eks. EQNR">
+          </div>
+        </div>
+      </div>
+
+      <div class="table-scroll" role="region" aria-labelledby="positions-table-caption" tabindex="0">
+        <table id="positions-table" style="min-inline-size: 980px;">
+          <caption id="positions-table-caption" class="sr-only">Posisjonsoversikt og eksponering for OBX25</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text" data-sort-key="ticker"><button type="button" class="sort-btn" commandfor="positions-table" command="--sort"><span>Ticker</span><span class="sort-indicator" aria-hidden="true"></span></button></th>
+              <th scope="col">Sektor / Klynge</th>
+              <th scope="col">Retning</th>
+              <th scope="col" class="num" data-type="number" data-sort-key="shares"><button type="button" class="sort-btn" commandfor="positions-table" command="--sort"><span>Antall</span><span class="sort-indicator" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num">Snittkurs</th>
+              <th scope="col" class="num">Siste (NOK)</th>
+              <th scope="col" class="num" data-type="number" data-sort-key="valueMnok" aria-sort="descending"><button type="button" class="sort-btn" commandfor="positions-table" command="--sort"><span>Verdi (MNOK)</span><span class="sort-indicator" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-type="number" data-sort-key="weight"><button type="button" class="sort-btn" commandfor="positions-table" command="--sort"><span>Vekt / HRP-mål</span><span class="sort-indicator" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-type="number" data-sort-key="realized"><button type="button" class="sort-btn" commandfor="positions-table" command="--sort"><span>Real. P&amp;L</span><span class="sort-indicator" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-type="number" data-sort-key="unrealized"><button type="button" class="sort-btn" commandfor="positions-table" command="--sort"><span>Ureal. P&amp;L</span><span class="sort-indicator" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-type="number" data-sort-key="slippageBps"><button type="button" class="sort-btn" commandfor="positions-table" command="--sort"><span>Slippage (bps)</span><span class="sort-indicator" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-type="number" data-sort-key="alphaBps"><button type="button" class="sort-btn" commandfor="positions-table" command="--sort"><span>Alpha (bps)</span><span class="sort-indicator" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-type="number" data-sort-key="vol"><button type="button" class="sort-btn" commandfor="positions-table" command="--sort"><span>GARCH-X Vol</span><span class="sort-indicator" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="positions-tbody"></tbody>
+        </table>
+      </div>
+      <div id="positions-sort-status" role="status" class="sr-only"></div>
+    </section>
+
+    <!-- Band 4: Risk Metrics (GARCH-X, VaR, ES, Max Drawdown) -->
+    <section class="bento-equal">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="section-title">GARCH-X Betinget Volatilitet &amp; Drawdown</h2>
+            <p class="section-desc">Daglig estimert betinget volatilitet σ(t) og porteføljens historiske drawdown-forløp.</p>
+          </div>
+          <div class="pill-group" role="group" aria-label="Velg risikovisning">
+            <button type="button" class="pill-btn active" id="risk-view-vol" onclick="setRiskChartView('vol')">GARCH-X Vol</button>
+            <button type="button" class="pill-btn" id="risk-view-dd" onclick="setRiskChartView('dd')">Max Drawdown</button>
+          </div>
+        </div>
+        <div class="chart-box-sm">
+          <canvas id="riskChart"></canvas>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="section-title">Risiko- &amp; Haletapsmatrise</h2>
+            <p class="section-desc">Parametrisk og historisk halerisiko, GARCH-X-koeffisienter og statistisk Sharpe-validering.</p>
+          </div>
+          <span class="chip chip-sage" id="risk-regime-chip">Normalt risikobudsjett</span>
+        </div>
+
+        <div class="risk-kpi-grid">
+          <div class="risk-subcard">
+            <span class="data-label">Parametrisk 99 % VaR (1d)</span>
+            <strong class="spillover-val" id="rm-var99">1,92 MNOK (1,34 %)</strong>
+            <span class="data-label">Historisk sim: 2,08 MNOK</span>
+          </div>
+          <div class="risk-subcard">
+            <span class="data-label">Expected Shortfall (ES 99 %)</span>
+            <strong class="spillover-val text-warn" id="rm-es99">2,68 MNOK (1,88 %)</strong>
+            <span class="data-label">Koherent haletapsmål</span>
+          </div>
+          <div class="risk-subcard">
+            <span class="data-label">Max Drawdown (MDD)</span>
+            <strong class="spillover-val text-neg" id="rm-mdd">-4,18 %</strong>
+            <span class="data-label" id="rm-mld">MLD: 0,14 år (35 dager)</span>
+          </div>
+          <div class="risk-subcard">
+            <span class="data-label">Modifisert IR2 / DSR</span>
+            <strong class="spillover-val text-pos" id="rm-ir2">IR2: 0,49 · DSR: 0,94</strong>
+            <span class="data-label">N=42 strategi-forsøk</span>
+          </div>
+        </div>
+
+        <div class="well">
+          <div class="data-label" style="margin-bottom: var(--space-xs);">GARCH-X(1,1) Spillover-spesifikasjon</div>
+          <div style="font-family: var(--font-label); font-size: 0.84rem; color: var(--on-surface); line-height: 1.6;">
+            σ<sub>t</sub>² = ω + 0,084·ε<sub>t−1</sub>² + 0,872·σ<sub>t−1</sub>² + γ<sub>VIX</sub>·ΔVIX<sub>t−1</sub> + γ<sub>Brent</sub>·r<sub>Brent,t</sub> + γ<sub>ES</sub>·r<sub>ES,t</sub>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: var(--space-md); margin-top: var(--space-sm); font-family: var(--font-label); font-size: 0.8rem; color: var(--on-surface-variant);">
+            <span>γ<sub>VIX</sub> = +0,031</span>
+            <span>γ<sub>Brent</sub> = +0,024</span>
+            <span>γ<sub>ES</sub> = +0,019</span>
+            <span id="garch-persistence">Persistens (α+β): 0,956</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Band 5: FMSB 3.0x Friction Guard + Euronext AtTheOpening Blotter -->
+    <section class="bento-blotter">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="section-title">FMSB 3,0x Friksjonsvakt &amp; Ordretest</h2>
+            <p class="section-desc">
+              FMSB 2026: Ingen AI/LLM har direkte kjøpstilgang. Alle AtTheOpening-ordrer må bestå 3,0x Profit-to-Friction og ±5,0 % priskrage.
+            </p>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-sm); align-items: end;">
+          <div class="field-group">
+            <label class="field-label" for="order-ticker">Instrument (OBX25)</label>
+            <select id="order-ticker" class="control-select" onchange="onOrderTickerChange(this.value)"></select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="order-limit">Limitpris (NOK)</label>
+            <input type="number" id="order-limit" class="control-input" step="0.1" oninput="updateFrictionGuard()">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="order-target-pct">Forventet ΔP<sub>target</sub> (%)</label>
+            <input type="number" id="order-target-pct" class="control-input" step="0.1" value="1.2" min="0.1" max="10" oninput="updateFrictionGuard()">
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: var(--space-sm); align-items: end;">
+          <div class="field-group">
+            <label class="field-label" for="order-qty-slider">Ordrestørrelse (andel av maks enkeltordre 15 MNOK)</label>
+            <input type="range" id="order-qty-slider" min="500" max="60000" step="500" value="8000" oninput="syncQtyFromSlider(this.value)">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="order-qty-num">Antall aksjer</label>
+            <input type="number" id="order-qty-num" class="control-input" min="100" max="150000" step="100" value="8000" oninput="syncQtyFromNumber(this.value)">
+          </div>
+        </div>
+
+        <!-- Friction & Collar Live Readout -->
+        <div class="well" style="display: flex; flex-direction: column; gap: var(--space-sm);">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); flex-wrap: wrap;">
+            <span class="data-label">Profit-to-Friction Ratio (Krav ≥ 3,0x &amp; ΔP ≥ 0,5 %)</span>
+            <span id="fg-status-chip" class="chip chip-sage">GODKJENT · 4,18x</span>
+          </div>
+          <div class="friction-meter" aria-hidden="true">
+            <div id="fg-meter-fill" class="friction-fill" style="width: 72%; background-color: var(--tertiary);"></div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); font-family: var(--font-label); font-size: 0.8rem;">
+            <div>
+              <div class="data-label">Bruttogevinst</div>
+              <div id="fg-gross" style="font-weight: 600;">28 400 NOK</div>
+            </div>
+            <div>
+              <div class="data-label">Samlet friksjon</div>
+              <div id="fg-cost" style="font-weight: 600;">6 790 NOK</div>
+            </div>
+            <div>
+              <div class="data-label">Euronext Collar (±5 %)</div>
+              <div id="fg-collar" class="text-pos" style="font-weight: 600;">Innenfor (±1,1 %)</div>
+            </div>
+          </div>
+          <div id="fg-veto-msg" style="font-size: 0.82rem; color: var(--on-surface-variant);">
+            Spread, slippage, kurtasje og lånekostnad dekket med god margin.
+          </div>
+        </div>
+
+        <!-- Side-by-Side Buy and Sell Panels (Never Toggles) -->
+        <div class="order-form-grid">
+          <div class="order-side-card order-side-buy">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong class="text-pos" style="font-family: var(--font-headline);">KJØP (AtTheOpening)</strong>
+              <span class="data-label">Long</span>
+            </div>
+            <button type="button" id="btn-submit-buy" class="btn btn-buy" onclick="submitOpeningOrder('KJØP')">
+              Send KJØP · 2,19 MNOK
+            </button>
+          </div>
+          <div class="order-side-card order-side-sell">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong class="text-neg" style="font-family: var(--font-headline);">SELG / SHORT (AtTheOpening)</strong>
+              <span class="data-label">Short</span>
+            </div>
+            <button type="button" id="btn-submit-sell" class="btn btn-sell" onclick="submitOpeningOrder('SELG')">
+              Send SELG · 2,19 MNOK
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Euronext Oslo Børs Opening Auction Blotter -->
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="section-title">Euronext Åpningsauksjonsblotter (AtTheOpening)</h2>
+            <p class="section-desc">
+              Auksjonsfase 08:15–09:00 CET · Priskrager (±5,0 %) med 1-minutt volatilitetsforlengelse, 09:00:15 Never-Chase og OSE OTR-grense (70:1).
+            </p>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-uncross-never-chase" onclick="runUncrossAndNeverChase()">
+              09:00 Uncross &amp; 09:00:15 Never-Chase
+            </button>
+            <span class="chip chip-cyan" id="otr-chip">OSE OTR: 14,2 : 1 (OK)</span>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Ticker</th>
+                <th>Side</th>
+                <th class="num">Volum</th>
+                <th class="num">Limit / IUP</th>
+                <th>Priskrage (Collar)</th>
+                <th class="num">Friksjon</th>
+                <th>Status</th>
+                <th class="num">Handling</th>
+              </tr>
+            </thead>
+            <tbody id="blotter-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Band 6: Operational Control Console (Kill Switch) & Daily Planner -->
+    <section class="bento-equal">
+      <div class="panel" id="control-console-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="section-title">Operasjonell Kontrollkonsoll &amp; Nødstopp</h2>
+            <p class="section-desc">Flerlags risikostyring: Tier-1 maskinvare/gateway (&lt;1 ms), Tier-1 Kill Switch og Tier-2 manuell overstyring.</p>
+          </div>
+          <span id="system-state-chip" class="chip chip-sage">OPERATIV</span>
+        </div>
+
+        <div class="risk-kpi-grid">
+          <div class="risk-subcard">
+            <span class="data-label">Tier-1 Pre-Trade Gateway</span>
+            <strong class="text-pos" id="gateway-status-val" style="font-family: var(--font-label);">0,42 ms · AKTIV</strong>
+            <span class="data-label">Maks enkeltordre: 15 MNOK</span>
+          </div>
+          <div class="risk-subcard">
+            <span class="data-label">Daglig Tapsteller</span>
+            <strong class="text-pos" id="loss-streak-val" style="font-family: var(--font-label);">0 / 2 tap · OK</strong>
+            <span class="data-label">Circuit breaker v/ 2 tap</span>
+          </div>
+          <div class="risk-subcard">
+            <span class="data-label">AI-Styring (FMSB)</span>
+            <strong class="text-cyan" style="font-family: var(--font-label);">Human-in-the-Loop</strong>
+            <span class="data-label">Kun forslag · Ingen auto-kjøp</span>
+          </div>
+        </div>
+
+        <div class="well" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-md);">
+          <div style="max-width: 44ch;">
+            <div class="data-label">Tier-2 Manuell Nødstopp (To-trinns nedtellingssikring)</div>
+            <div style="font-size: 0.875rem; color: var(--on-surface-variant); margin-top: 2px;">
+              Kansellerer alle ventende AtTheOpening-ordrer, struper Saxo OpenAPI utgående ruting og logger direkte til DuckDB.
+            </div>
+          </div>
+          <button type="button" id="kill-switch-btn" class="btn btn-danger" onclick="triggerKillSwitch(this)">
+            <i data-lucide="octagon-alert" aria-hidden="true"></i>
+            Aktiver Nødstopp (Kill Switch)
+          </button>
+        </div>
+
+        <div>
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-xs); margin-bottom: var(--space-xs);">
+            <span class="data-label">AI Desk Briefing &amp; FMSB Revisjonsstrøm</span>
+            <div class="pill-group" role="group" aria-label="Filtrer AI-briefing og revisjonslogg">
+              <button type="button" class="pill-btn active" id="af-Alle" onclick="setAuditFilter('Alle')">Alle</button>
+              <button type="button" class="pill-btn" id="af-Kun Handlingskrevende" onclick="setAuditFilter('Kun Handlingskrevende')">Kun Handlingskrevende</button>
+              <button type="button" class="pill-btn" id="af-Fiduciary/Audit" onclick="setAuditFilter('Fiduciary/Audit')">Fiduciary/Audit</button>
+              <button type="button" class="pill-btn" id="af-Makro/Olje" onclick="setAuditFilter('Makro/Olje')">Makro/Olje</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="injectIntradayAiBriefing()">+ 13:15 AI-Brief</button>
+            </div>
+          </div>
+          <div class="audit-list" id="audit-log-list"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="section-title">Daglig Planlegger &amp; Handelstidslinje (CET)</h2>
+            <p class="section-desc">Operasjonelle sjekkpunkter fra Tokyo-stenging til Euronext Oslo Børs sluttauksjon.</p>
+          </div>
+          <span class="chip chip-cyan" id="planner-progress-chip">3 / 7 fullført</span>
+        </div>
+
+        <div class="planner-list" id="planner-list"></div>
+
+        <form onsubmit="addPlannerItem(event)" style="display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: var(--space-sm); align-items: end; padding-top: var(--space-sm); border-top: var(--hairline);">
+          <div class="field-group">
+            <label class="field-label" for="new-task-time">Tid (CET)</label>
+            <input type="text" id="new-task-time" class="control-input" value="11:30" style="padding: 0 var(--space-sm);">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="new-task-text">Nytt operasjonelt punkt</label>
+            <input type="text" id="new-task-text" class="control-input" placeholder="f.eks. Kontroller HRP-drift i Sjømat">
+          </div>
+          <button type="submit" class="btn btn-primary">Legg til</button>
+        </form>
+      </div>
+    </section>
+
+    <footer class="pms-footer">
+      <span>
+        Kilder &amp; metodikk: López de Prado (Hierarchical Risk Parity / DSR), Euronext Oslo Børs (AtTheOpening &amp; CAVE volatilitetskrager), FMSB AI in Trading (2026), UiS Markeds­mikrostruktur (OTR 70:1), og GARCH-X spillover-modellering (08:45 CET cutoff).
+      </span>
+      <span>OBX25 Kvantitativ PMS · Tall oppdateres interaktivt ved regimeskift</span>
+    </footer>
+  </main>
+
+  <script>
+    const STORAGE_KEY = `obx25_pms_state_v1`;
+    const nbCollator = new Intl.Collator(`nb-NO`, { numeric: true, sensitivity: `base` });
+    const REGIME_DATA = {
+      baseline: {
+        label: `Baseline (Normal økt · 08:45 CET)`,
+        nav: 142.85,
+        navYtd: `+14,24 % YTD`,
+        pnlTotal: 1.84,
+        pnlReal: 0.62,
+        pnlUnreal: 1.22,
+        alphaBps: 28.4,
+        sharpe: 1.68,
+        dsr: 0.94,
+        grossExp: 118.4,
+        netExp: 92.6,
+        longExp: 105.5,
+        shortExp: -12.9,
+        garchVol: 13.8,
+        var99: 1.92,
+        var99Pct: 1.34,
+        varHist: 2.08,
+        es99: 2.68,
+        es99Pct: 1.88,
+        mdd: -4.18,
+        mld: `MLD: 0,14 år (35 dager)`,
+        ir2: `IR2: 0,49 · DSR: 0,94`,
+        riskChip: `Normalt risikobudsjett`,
+        riskChipClass: `chip-sage`,
+        ridgeGap: `+0,46 %`,
+        ridgeProb: `P(Gap ≥ 0): 68 %`,
+        garchDelta: `+1,70 %`,
+        overnightSkew: `+0,31 %`,
+        spillovers: [
+          { name: `S&P 500 (t-1)`, sub: `Stengt 22:00 CET`, val: `+0,64 %`, dir: 1 },
+          { name: `Nasdaq-100 (t-1)`, sub: `Stengt 22:00 CET`, val: `+0,92 %`, dir: 1 },
+          { name: `Nikkei 225 (t)`, sub: `Stengt 07:00 CET`, val: `+0,48 %`, dir: 1 },
+          { name: `Brent Crude (t)`, sub: `Fryst 08:45 CET`, val: `+1,15 %`, dir: 1 },
+          { name: `USD/NOK (t)`, sub: `Fryst 08:45 CET`, val: `10,84 (+0,22 %)`, dir: 1 },
+          { name: `CBOE VIX (t-1)`, sub: `ΔVIX: -0,65 pt`, val: `15,40`, dir: 1 }
+        ],
+        sectorWeights: { Energi: 22.4, Finans: 21.5, Industri: 19.1, 'Sjømat': 25.2, Shipping: 11.8 },
+        volSeries: [11.9, 12.1, 12.4, 12.2, 12.8, 13.1, 12.9, 13.4, 13.2, 13.6, 13.5, 13.8],
+        ddSeries: [-0.4, -0.9, -1.8, -1.2, -0.6, -2.1, -3.4, -4.18, -2.9, -1.7, -1.1, -0.82]
+      },
+      brent_shock: {
+        label: `Brent-sjokk (+4,2 % · Energi-spillover)`,
+        nav: 144.32,
+        navYtd: `+15,42 % YTD`,
+        pnlTotal: 3.31,
+        pnlReal: 0.94,
+        pnlUnreal: 2.37,
+        alphaBps: 44.8,
+        sharpe: 1.76,
+        dsr: 0.95,
+        grossExp: 120.8,
+        netExp: 94.2,
+        longExp: 107.5,
+        shortExp: -13.3,
+        garchVol: 16.4,
+        var99: 2.34,
+        var99Pct: 1.62,
+        varHist: 2.51,
+        es99: 3.18,
+        es99Pct: 2.20,
+        mdd: -4.18,
+        mld: `MLD: 0,14 år (35 dager)`,
+        ir2: `IR2: 0,53 · DSR: 0,95`,
+        riskChip: `Forhøyet energi-volatilitet`,
+        riskChipClass: `chip-amber`,
+        ridgeGap: `+1,18 %`,
+        ridgeProb: `P(Gap ≥ 0): 84 %`,
+        garchDelta: `+4,30 %`,
+        overnightSkew: `+0,74 %`,
+        spillovers: [
+          { name: `S&P 500 (t-1)`, sub: `Stengt 22:00 CET`, val: `+0,38 %`, dir: 1 },
+          { name: `Nasdaq-100 (t-1)`, sub: `Stengt 22:00 CET`, val: `-0,14 %`, dir: -1 },
+          { name: `Nikkei 225 (t)`, sub: `Stengt 07:00 CET`, val: `+0,21 %`, dir: 1 },
+          { name: `Brent Crude (t)`, sub: `Fryst 08:45 CET`, val: `+4,20 %`, dir: 1 },
+          { name: `USD/NOK (t)`, sub: `Fryst 08:45 CET`, val: `10,69 (-1,18 %)`, dir: -1 },
+          { name: `CBOE VIX (t-1)`, sub: `ΔVIX: +1,40 pt`, val: `17,45`, dir: -1 }
+        ],
+        sectorWeights: { Energi: 19.6, Finans: 21.8, Industri: 19.4, 'Sjømat': 28.4, Shipping: 10.8 },
+        volSeries: [11.9, 12.1, 12.4, 12.2, 12.8, 13.1, 12.9, 13.4, 14.1, 14.9, 15.6, 16.4],
+        ddSeries: [-0.4, -0.9, -1.8, -1.2, -0.6, -2.1, -3.4, -4.18, -2.9, -1.4, -0.7, -0.25]
+      },
+      vix_spike: {
+        label: `US VIX-spike (+5,8 pt · Risk-Off)`,
+        nav: 140.48,
+        navYtd: `+12,35 % YTD`,
+        pnlTotal: -0.53,
+        pnlReal: 0.41,
+        pnlUnreal: -0.94,
+        alphaBps: 19.2,
+        sharpe: 1.54,
+        dsr: 0.91,
+        grossExp: 104.2,
+        netExp: 76.4,
+        longExp: 90.3,
+        shortExp: -13.9,
+        garchVol: 21.6,
+        var99: 3.12,
+        var99Pct: 2.22,
+        varHist: 3.38,
+        es99: 4.24,
+        es99Pct: 3.02,
+        mdd: -4.95,
+        mld: `MLD: 0,16 år (40 dager)`,
+        ir2: `IR2: 0,43 · DSR: 0,91`,
+        riskChip: `HØY VOLATILITET · HRP NEDSKALERING`,
+        riskChipClass: `chip-error`,
+        ridgeGap: `-1,34 %`,
+        ridgeProb: `P(Gap ≥ 0): 24 %`,
+        garchDelta: `+9,50 %`,
+        overnightSkew: `-0,88 %`,
+        spillovers: [
+          { name: `S&P 500 (t-1)`, sub: `Stengt 22:00 CET`, val: `-1,95 %`, dir: -1 },
+          { name: `Nasdaq-100 (t-1)`, sub: `Stengt 22:00 CET`, val: `-2,64 %`, dir: -1 },
+          { name: `Nikkei 225 (t)`, sub: `Stengt 07:00 CET`, val: `-2,18 %`, dir: -1 },
+          { name: `Brent Crude (t)`, sub: `Fryst 08:45 CET`, val: `-1,85 %`, dir: -1 },
+          { name: `USD/NOK (t)`, sub: `Fryst 08:45 CET`, val: `11,06 (+2,10 %)`, dir: 1 },
+          { name: `CBOE VIX (t-1)`, sub: `ΔVIX: +5,80 pt`, val: `21,85`, dir: -1 }
+        ],
+        sectorWeights: { Energi: 20.1, Finans: 20.4, Industri: 17.5, 'Sjømat': 32.8, Shipping: 9.2 },
+        volSeries: [11.9, 12.1, 12.4, 12.2, 12.8, 13.1, 14.2, 15.8, 17.4, 18.9, 20.2, 21.6],
+        ddSeries: [-0.4, -0.9, -1.8, -1.2, -0.6, -2.1, -3.4, -4.18, -4.45, -4.72, -4.95, -4.62]
+      },
+      nok_weak: {
+        label: `USD/NOK-svekkelse (+1,9 % · Eksportløft)`,
+        nav: 143.94,
+        navYtd: `+15,11 % YTD`,
+        pnlTotal: 2.93,
+        pnlReal: 0.78,
+        pnlUnreal: 2.15,
+        alphaBps: 36.1,
+        sharpe: 1.73,
+        dsr: 0.94,
+        grossExp: 119.0,
+        netExp: 93.8,
+        longExp: 106.4,
+        shortExp: -12.6,
+        garchVol: 14.6,
+        var99: 2.04,
+        var99Pct: 1.42,
+        varHist: 2.19,
+        es99: 2.84,
+        es99Pct: 1.97,
+        mdd: -4.18,
+        mld: `MLD: 0,14 år (35 dager)`,
+        ir2: `IR2: 0,51 · DSR: 0,94`,
+        riskChip: `FX-spillover fordeler sjømat/industri`,
+        riskChipClass: `chip-sage`,
+        ridgeGap: `+0,72 %`,
+        ridgeProb: `P(Gap ≥ 0): 76 %`,
+        garchDelta: `+2,50 %`,
+        overnightSkew: `+0,49 %`,
+        spillovers: [
+          { name: `S&P 500 (t-1)`, sub: `Stengt 22:00 CET`, val: `+0,42 %`, dir: 1 },
+          { name: `Nasdaq-100 (t-1)`, sub: `Stengt 22:00 CET`, val: `+0,55 %`, dir: 1 },
+          { name: `Nikkei 225 (t)`, sub: `Stengt 07:00 CET`, val: `+0,31 %`, dir: 1 },
+          { name: `Brent Crude (t)`, sub: `Fryst 08:45 CET`, val: `+0,65 %`, dir: 1 },
+          { name: `USD/NOK (t)`, sub: `Fryst 08:45 CET`, val: `11,03 (+1,90 %)`, dir: 1 },
+          { name: `CBOE VIX (t-1)`, sub: `ΔVIX: +0,35 pt`, val: `16,40`, dir: -1 }
+        ],
+        sectorWeights: { Energi: 21.8, Finans: 20.6, Industri: 20.4, 'Sjømat': 26.2, Shipping: 11.0 },
+        volSeries: [11.9, 12.1, 12.4, 12.2, 12.8, 13.1, 13.0, 13.5, 13.8, 14.1, 14.3, 14.6],
+        ddSeries: [-0.4, -0.9, -1.8, -1.2, -0.6, -2.1, -3.4, -4.18, -2.7, -1.5, -0.9, -0.45]
+      }
+    };
+
+    const SECTOR_METADATA = [
+      { key: `Energi`, colorVar: `--data-4`, hrpBase: 22.4, herc: 20.8, obx: 29.5, eq: 20.0, rc: `21,8 %`, vol: `19,4 %` },
+      { key: `Finans`, colorVar: `--data-1`, hrpBase: 21.5, herc: 22.2, obx: 22.8, eq: 20.0, rc: `19,4 %`, vol: `14,2 %` },
+      { key: `Industri`, colorVar: `--data-1`, hrpBase: 19.1, herc: 19.8, obx: 18.4, eq: 20.0, rc: `18,9 %`, vol: `16,8 %` },
+      { key: `Sjømat`, colorVar: `--data-2`, hrpBase: 25.2, herc: 26.9, obx: 16.7, eq: 20.0, rc: `20,1 %`, vol: `12,6 %` },
+      { key: `Shipping`, colorVar: `--data-3`, hrpBase: 11.8, herc: 10.3, obx: 12.6, eq: 20.0, rc: `19,8 %`, vol: `26,5 %` }
+    ];
+
+    const POSITIONS = [
+      { ticker: `EQNR`, name: `Equinor`, sector: `Energi`, dir: `LONG`, shares: 52000, avg: 266.4, last: 274.2, targetW: 11.2, realized: 0.14, unrealized: 0.41, slippageBps: 2.4, alphaBps: 6.8, vol: 18.9, spreadBps: 3.5 },
+      { ticker: `AKRBP`, name: `Aker BP`, sector: `Energi`, dir: `LONG`, shares: 44000, avg: 228.5, last: 234.8, targetW: 7.4, realized: 0.08, unrealized: 0.28, slippageBps: 2.4, alphaBps: 4.5, vol: 21.4, spreadBps: 4.8 },
+      { ticker: `VAR`, name: `Vår Energi`, sector: `Energi`, dir: `LONG`, shares: 155000, avg: 34.1, last: 35.0, targetW: 3.8, realized: 0.03, unrealized: 0.14, slippageBps: 2.9, alphaBps: 2.1, vol: 20.2, spreadBps: 5.2 },
+      { ticker: `DNB`, name: `DNB Bank`, sector: `Finans`, dir: `LONG`, shares: 74000, avg: 222.0, last: 228.4, targetW: 11.8, realized: 0.11, unrealized: 0.47, slippageBps: 1.8, alphaBps: 5.4, vol: 13.8, spreadBps: 3.2 },
+      { ticker: `GJF`, name: `Gjensidige`, sector: `Finans`, dir: `LONG`, shares: 41000, avg: 194.2, last: 198.6, targetW: 5.7, realized: 0.04, unrealized: 0.18, slippageBps: 2.1, alphaBps: 2.9, vol: 12.1, spreadBps: 4.0 },
+      { ticker: `STB`, name: `Storebrand`, sector: `Finans`, dir: `LONG`, shares: 49000, avg: 114.6, last: 116.8, targetW: 4.0, realized: 0.02, unrealized: 0.11, slippageBps: 2.6, alphaBps: 1.7, vol: 15.9, spreadBps: 4.6 },
+      { ticker: `NHY`, name: `Norsk Hydro`, sector: `Industri`, dir: `LONG`, shares: 148000, avg: 63.8, last: 65.4, targetW: 6.8, realized: 0.05, unrealized: 0.24, slippageBps: 2.4, alphaBps: 3.2, vol: 19.6, spreadBps: 4.2 },
+      { ticker: `KOG`, name: `Kongsberg Gruppen`, sector: `Industri`, dir: `LONG`, shares: 9200, avg: 1125.0, last: 1162.0, targetW: 7.5, realized: 0.09, unrealized: 0.34, slippageBps: 2.4, alphaBps: 7.1, vol: 17.4, spreadBps: 4.5 },
+      { ticker: `YAR`, name: `Yara International`, sector: `Industri`, dir: `SHORT`, shares: -21000, avg: 324.0, last: 317.5, targetW: 4.8, realized: 0.04, unrealized: 0.14, slippageBps: 3.4, alphaBps: 2.6, vol: 18.2, spreadBps: 4.8 },
+      { ticker: `MOWI`, name: `Mowi`, sector: `Sjømat`, dir: `LONG`, shares: 88000, avg: 188.4, last: 193.2, targetW: 11.9, realized: 0.07, unrealized: 0.42, slippageBps: 2.2, alphaBps: 5.9, vol: 12.4, spreadBps: 3.6 },
+      { ticker: `SALM`, name: `SalMar`, sector: `Sjømat`, dir: `LONG`, shares: 19500, avg: 576.0, last: 589.0, targetW: 8.1, realized: 0.05, unrealized: 0.25, slippageBps: 2.7, alphaBps: 4.2, vol: 13.1, spreadBps: 4.4 },
+      { ticker: `LSG`, name: `Lerøy Seafood`, sector: `Sjømat`, dir: `LONG`, shares: 152000, avg: 47.9, last: 49.1, targetW: 5.2, realized: 0.02, unrealized: 0.18, slippageBps: 3.8, alphaBps: 2.4, vol: 14.5, spreadBps: 5.5 },
+      { ticker: `FRO`, name: `Frontline`, sector: `Shipping`, dir: `LONG`, shares: 38000, avg: 236.0, last: 229.5, targetW: 6.1, realized: -0.06, unrealized: -0.25, slippageBps: 11.4, alphaBps: -3.8, vol: 27.8, spreadBps: 6.2 },
+      { ticker: `HAFNI`, name: `Hafnia`, sector: `Shipping`, dir: `SHORT`, shares: -94000, avg: 68.4, last: 66.2, targetW: 3.4, realized: 0.03, unrealized: 0.21, slippageBps: 5.1, alphaBps: 2.9, vol: 25.4, spreadBps: 6.8 },
+      { ticker: `SUBC`, name: `Subsea 7`, sector: `Shipping`, dir: `LONG`, shares: 22000, avg: 184.5, last: 189.0, targetW: 2.3, realized: -0.02, unrealized: 0.10, slippageBps: 4.6, alphaBps: 1.4, vol: 24.1, spreadBps: 5.9 }
+    ];
+
+    const DEFAULT_BLOTTER = [
+      { id: `ord-1`, ticker: `MOWI`, side: `KJØP`, qty: 6500, limit: 193.8, refPrice: 193.2, collarPct: 0.31, frictionRatio: 4.42, status: `VENTER GODKJENNING` },
+      { id: `ord-2`, ticker: `EQNR`, side: `KJØP`, qty: 4000, limit: 275.5, refPrice: 274.2, collarPct: 0.47, frictionRatio: 3.86, status: `GODKJENT (AtTheOpening)` },
+      { id: `ord-3`, ticker: `FRO`, side: `SELG`, qty: 3200, limit: 242.0, refPrice: 229.5, collarPct: 5.45, frictionRatio: 2.41, status: `VETO (< 3,0x / KRAGE)` },
+      { id: `ord-4`, ticker: `KOG`, side: `KJØP`, qty: 1400, limit: 1168.0, refPrice: 1162.0, collarPct: 0.52, frictionRatio: 3.64, status: `VENTER GODKJENNING` }
+    ];
+
+    const DEFAULT_PLANNER = [
+      { id: `pl-1`, time: `07:00`, title: `Tokyo / Nikkei 225 stengt — hent asiatisk spillover-vektor`, tag: `Kronologi`, done: true },
+      { id: `pl-2`, time: `08:15`, title: `Euronext Oslo Børs ordrebok åpner — overvåk indikativ IUP & ubalanse`, tag: `Auksjon`, done: true },
+      { id: `pl-3`, time: `08:45`, title: `Pre-Open Spillover Cutoff låst (Brent, USD/NOK, ES-futures, VIX)`, tag: `Cutoff`, done: true },
+      { id: `pl-4`, time: `08:52`, title: `Verifiser 3,0x Friksjonsvakt & godkjenn AtTheOpening-ordrer`, tag: `FMSB`, done: false },
+      { id: `pl-5`, time: `09:00`, title: `Oslo Børs åpningsauksjon (uncross) — overvåk evt. 1-min CAVE-forlengelse`, tag: `Auksjon`, done: false },
+      { id: `pl-6`, time: `09:15`, title: `Initial Balance / ORB 15-min etablert — kontroller volum > 150 % ADV`, tag: `Mikrostruktur`, done: false },
+      { id: `pl-7`, time: `16:20`, title: `OSE sluttauksjon (Closing Call) & Transaction Cost Analysis (TCA)`, tag: `Oppgjør`, done: false }
+    ];
+
+    const DEFAULT_AUDIT = [
+      { time: `13:15:08`, msg: `AI Desk Analyst (Rødehavet): Ubekreftet tankskip-rykte uten skade på tonnasje (FRO/SUBC). Hold posisjoner — ingen likviditetsflukt i ordreboken.`, level: `chip-sage`, tag: `MAKRO/OLJE`, category: `Makro/Olje`, sevClass: `sev-macro`, actionable: false },
+      { time: `08:49:10`, msg: `Forvalter godkjente EQNR KJØP 4 000 @ 275,50 NOK (AtTheOpening · Friksjon 3,86x).`, level: `chip-cyan`, tag: `GODKJENT`, category: `Fiduciary/Audit`, sevClass: `sev-audit`, actionable: false },
+      { time: `08:47:18`, msg: `HANDLINGSKREVENDE VETO: FRO SELG 3 200 blokkert — Friksjon 2,41x (< 3,0x) og CAVE kragebrudd (+5,45 %).`, level: `chip-error`, tag: `VETO`, category: `Kun Handlingskrevende`, sevClass: `sev-critical`, actionable: true },
+      { time: `08:45:02`, msg: `FMSB Cutoff låst: M5 Prior +76,6 bps + Agentkomité -5,0 bps (vekt 26 %) -> BL Posterior +75,3 bps (5,02x).`, level: `chip-cyan`, tag: `CUTOFF`, category: `Fiduciary/Audit`, sevClass: `sev-audit`, actionable: false },
+      { time: `08:38:15`, msg: `Geopolitical Policy Agent: USA tollvarsel mot shipping/råvarehavner (-32,5 bps sektorfriksjon innarbeidet i BL-bro).`, level: `chip-amber`, tag: `TOLL/MAKRO`, category: `Makro/Olje`, sevClass: `sev-action`, actionable: true }
+    ];
+
+    // Mutable application state
+    let killArmTimer = null;
+    let appState = {
+      regime: `baseline`,
+      timeframe: `intraday`,
+      allocBenchmark: `herc`,
+      riskView: `vol`,
+      sectorFilter: `Alle`,
+      dirFilter: `Alle`,
+      auditFilter: `Alle`,
+      compactMode: false,
+      outboundApiThrottled: false,
+      searchQuery: ``,
+      sortKey: `valueMnok`,
+      sortDir: `desc`,
+      selectedTicker: `MOWI`,
+      killSwitchActive: false,
+      blotter: JSON.parse(JSON.stringify(DEFAULT_BLOTTER)),
+      planner: JSON.parse(JSON.stringify(DEFAULT_PLANNER)),
+      auditLog: JSON.parse(JSON.stringify(DEFAULT_AUDIT))
+    };
+
+    let navChartInstance = null;
+    let hrpChartInstance = null;
+    let riskChartInstance = null;
+
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function fmtNo(num, decimals) {
+      return num.toLocaleString(`nb-NO`, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    }
+
+    function fmtSigned(num, decimals, suffix) {
+      const sign = num > 0 ? `+` : ``;
+      return `${sign}${fmtNo(num, decimals)}${suffix || ``}`;
+    }
+
+    async function persistState() {
+      const payload = {
+        regime: appState.regime,
+        timeframe: appState.timeframe,
+        allocBenchmark: appState.allocBenchmark,
+        riskView: appState.riskView,
+        sectorFilter: appState.sectorFilter,
+        selectedTicker: appState.selectedTicker,
+        killSwitchActive: appState.killSwitchActive,
+        blotter: appState.blotter,
+        planner: appState.planner,
+        auditLog: appState.auditLog
+      };
+      if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+        try {
+          await window.notebookAppApi.setAppState(payload);
+          return;
+        } catch (err) {
+          // Fall through to localStorage
+        }
+      }
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        // Ignore storage quota / private-mode restrictions gracefully
+      }
+    }
+
+    async function logAuditToDuckDb(eventType, category, severity, message) {
+      if (window.location.protocol === `file:`) return;
+      try {
+        await fetch(`/api/audit`, {
+          method: `POST`,
+          headers: { 'Content-Type': `application/json` },
+          body: JSON.stringify({
+            event_type: eventType,
+            actor: `PMS_CONSOLE`,
+            category,
+            severity,
+            message
+          })
+        });
+      } catch (err) {
+        // Standalone / offline fallback
+      }
+    }
+
+    function appendAudit(msg, level, tag, category = `Fiduciary/Audit`, actionable = false) {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, `0`);
+      const mm = String(now.getMinutes()).padStart(2, `0`);
+      const ss = String(now.getSeconds()).padStart(2, `0`);
+      const sevClass = level === `chip-error` ? `sev-critical` : (actionable || level === `chip-amber` ? `sev-action` : (category === `Makro/Olje` ? `sev-macro` : `sev-audit`));
+      appState.auditLog.unshift({ time: `${hh}:${mm}:${ss}`, msg, level, tag, category, sevClass, actionable });
+      if (appState.auditLog.length > 25) appState.auditLog.pop();
+      logAuditToDuckDb(tag, category, level === `chip-error` ? `CRITICAL` : `INFO`, msg);
+    }
+
+    function renderKpisAndSpillovers() {
+      const r = REGIME_DATA[appState.regime] || REGIME_DATA.baseline;
+
+      const setTxt = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+
+      setTxt(`kpi-nav`, fmtNo(r.nav, 2));
+      setTxt(`kpi-nav-ytd`, r.navYtd);
+
+      const pnlEl = document.getElementById(`kpi-pnl-total`);
+      if (pnlEl) {
+        pnlEl.textContent = `${fmtSigned(r.pnlTotal, 2, ` MNOK`)}`;
+        pnlEl.className = `kpi-value ${r.pnlTotal >= 0 ? `text-pos` : `text-neg`}`;
+      }
+      setTxt(`kpi-pnl-real`, `Real: ${fmtSigned(r.pnlReal, 2, `M`)}`);
+      setTxt(`kpi-pnl-unreal`, `Ureal: ${fmtSigned(r.pnlUnreal, 2, `M`)}`);
+      setTxt(`kpi-alpha-bps`, `${fmtSigned(r.alphaBps, 1, ` bps`)}`);
+      const icVal = appState.regime === `vix_spike` ? `+0,412` : (appState.regime === `brent_shock` ? `+0,518` : `+0,485`);
+      setTxt(`kpi-ic`, `IC(60d): ${icVal}`);
+      setTxt(`kpi-sharpe`, `Sharpe: ${fmtNo(r.sharpe, 2)}`);
+      setTxt(`kpi-dsr`, `DSR: ${fmtNo(r.dsr, 2)}`);
+      setTxt(`kpi-exposure`, `${fmtNo(r.grossExp, 1)} % / ${fmtNo(r.netExp, 1)} %`);
+      setTxt(`kpi-long-exp`, `Long: ${fmtNo(r.longExp, 1)} %`);
+      setTxt(`kpi-short-exp`, `Short: ${fmtNo(r.shortExp, 1)} %`);
+      setTxt(`kpi-garch-var`, `${fmtNo(r.garchVol, 1)} % / ${fmtNo(r.var99, 2)}M`);
+      setTxt(`kpi-mdd`, `MDD: ${fmtNo(r.mdd, 2)} %`);
+      setTxt(`kpi-es`, `ES99: ${fmtNo(r.es99, 2)}M`);
+
+      // H-02: VIX Bullet Graph & Stress Buffer vs 25.0 crisis flag
+      const vixSpill = r.spillovers.find(x => x.name.includes(`VIX`));
+      const vixNum = vixSpill ? parseFloat(vixSpill.val.replace(`,`, `.`)) || 16.5 : 16.5;
+      const vixBuffer = 25.0 - vixNum;
+      const vixPct = Math.min(100, Math.max(8, (vixNum / 35.0) * 100));
+      const vixFillEl = document.getElementById(`kpi-vix-bullet-fill`);
+      const vixNowEl = document.getElementById(`kpi-vix-now`);
+      const vixBufEl = document.getElementById(`kpi-vix-buffer-txt`);
+      if (vixFillEl) {
+        vixFillEl.style.width = `${vixPct.toFixed(1)}%`;
+        vixFillEl.style.backgroundColor = vixBuffer <= 0 ? cssVar(`--error`) : (vixBuffer < 5.0 ? cssVar(`--data-3`) : cssVar(`--tertiary`));
+      }
+      if (vixNowEl) vixNowEl.textContent = `VIX: ${fmtNo(vixNum, 1)}`;
+      if (vixBufEl) {
+        vixBufEl.textContent = vixBuffer >= 0
+          ? `Buffer til 25,0: +${fmtNo(vixBuffer, 1)} pt`
+          : `KRISEBRUDD: ${fmtNo(vixBuffer, 1)} pt`;
+        vixBufEl.className = vixBuffer <= 0 ? `text-neg` : (vixBuffer < 5.0 ? `text-warn` : `text-pos`);
+      }
+
+      // Risk Matrix cards
+      setTxt(`rm-var99`, `${fmtNo(r.var99, 2)} MNOK (${fmtNo(r.var99Pct, 2)} %)`);
+      setTxt(`rm-es99`, `${fmtNo(r.es99, 2)} MNOK (${fmtNo(r.es99Pct, 2)} %)`);
+      setTxt(`rm-mdd`, `${fmtNo(r.mdd, 2)} %`);
+      setTxt(`rm-mld`, r.mld);
+      setTxt(`rm-ir2`, r.ir2);
+      const riskChip = document.getElementById(`risk-regime-chip`);
+      if (riskChip) {
+        riskChip.textContent = r.riskChip;
+        riskChip.className = `chip ${r.riskChipClass}`;
+      }
+
+      // Spillovers
+      setTxt(`ridge-gap-val`, r.ridgeGap);
+      const ridgeEl = document.getElementById(`ridge-gap-val`);
+      if (ridgeEl) ridgeEl.className = `spillover-val ${r.ridgeGap.startsWith(`-`) ? `text-neg` : `text-pos`}`;
+      setTxt(`ridge-dir-prob`, r.ridgeProb);
+      setTxt(`garch-delta-vol`, r.garchDelta);
+      setTxt(`overnight-skew`, r.overnightSkew);
+
+      const spGrid = document.getElementById(`spillover-grid`);
+      if (spGrid) {
+        spGrid.innerHTML = r.spillovers.map(s => `
+          <div class="well spillover-item">
+            <span class="data-label">${s.name}</span>
+            <span class="spillover-val ${s.dir > 0 ? `text-pos` : `text-neg`}">${s.val}</span>
+            <span class="data-label">${s.sub}</span>
+          </div>
+        `).join(``);
+      }
+
+      // Update SVG HRP weights
+      Object.keys(r.sectorWeights).forEach(sec => {
+        const svgText = document.getElementById(`svg-w-${sec}`);
+        if (svgText) svgText.textContent = `${fmtNo(r.sectorWeights[sec], 1)} %`;
+      });
+    }
+
+    function renderNavChart() {
+      const canvas = document.getElementById(`navChart`);
+      if (!canvas || typeof Chart === `undefined`) return;
+      const r = REGIME_DATA[appState.regime] || REGIME_DATA.baseline;
+
+      const datasetsByTf = {
+        intraday: {
+          labels: [`09:00`, `09:30`, `10:15`, `11:00`, `11:45`, `12:30`, `13:15`, `14:00`, `14:45`, `15:30`, `16:00`, `16:20`],
+          port: [100.0, 100.28, 100.41, 100.55, 100.68, 100.74, 100.89, 101.02, 101.14, 101.21, 101.26, 100 + (r.pnlTotal / r.nav * 100)],
+          bench: [100.0, 100.18, 100.22, 100.31, 100.40, 100.38, 100.52, 100.66, 100.78, 100.84, 100.91, 100 + ((r.pnlTotal / r.nav * 100) - r.alphaBps / 100)]
+        },
+        '1m': {
+          labels: [`Dag 1`, `Dag 4`, `Dag 7`, `Dag 10`, `Dag 13`, `Dag 16`, `Dag 19`, `Dag 22`],
+          port: [100.0, 100.9, 101.4, 100.7, 101.9, 102.6, 103.1, 103.8],
+          bench: [100.0, 100.4, 100.8, 99.6, 100.5, 101.1, 101.4, 101.9]
+        },
+        '3m': {
+          labels: [`Uke 1`, `Uke 3`, `Uke 5`, `Uke 7`, `Uke 9`, `Uke 11`, `Uke 13`],
+          port: [100.0, 101.8, 103.1, 101.6, 104.2, 106.1, 107.4],
+          bench: [100.0, 101.1, 101.9, 99.4, 101.8, 103.0, 104.1]
+        },
+        ytd: {
+          labels: [`Jan`, `Feb`, `Mar`, `Apr`, `Mai`, `Jun`, `Jul`, `Aug`, `Sep`, `Okt`, `Nov`],
+          port: [100.0, 101.4, 103.2, 102.8, 105.6, 107.9, 109.1, 110.4, 111.8, 113.1, 114.24],
+          bench: [100.0, 100.8, 102.1, 100.9, 103.0, 104.5, 105.2, 106.1, 107.0, 108.1, 109.15]
+        }
+      };
+
+      const series = datasetsByTf[appState.timeframe] || datasetsByTf.intraday;
+      const c1 = cssVar(`--data-1`);
+      const cCtx = cssVar(`--on-surface-variant`);
+      const fill1 = cssVar(`--area-fill-1`);
+      const gridColor = cssVar(`--outline-variant`);
+      const textColor = cssVar(`--on-surface-variant`);
+
+      if (navChartInstance) navChartInstance.destroy();
+      navChartInstance = new Chart(canvas.getContext(`2d`), {
+        type: `line`,
+        data: {
+          labels: series.labels,
+          datasets: [
+            {
+              label: `OBX25 HRP-Portefølje`,
+              data: series.port,
+              borderColor: c1,
+              backgroundColor: fill1,
+              borderWidth: 2.2,
+              fill: true,
+              tension: 0.25,
+              pointRadius: 2.5
+            },
+            {
+              label: `OBX25 Indeks (Benchmark)`,
+              data: series.bench,
+              borderColor: cCtx,
+              borderDash: [5, 4],
+              borderWidth: 1.8,
+              fill: false,
+              tension: 0.25,
+              pointRadius: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: `index`, intersect: false },
+          plugins: {
+            legend: { labels: { color: textColor, font: { family: `Geist Mono` } } }
+          },
+          scales: {
+            x: { ticks: { color: textColor, font: { family: `Geist Mono`, size: 11 } }, grid: { color: gridColor } },
+            y: { ticks: { color: textColor, font: { family: `Geist Mono`, size: 11 } }, grid: { color: gridColor } }
+          }
+        }
+      });
+    }
+
+    function renderHrpSection() {
+      const r = REGIME_DATA[appState.regime] || REGIME_DATA.baseline;
+
+      // Sector cards
+      const secWrap = document.getElementById(`sector-cards`);
+      if (secWrap) {
+        secWrap.innerHTML = SECTOR_METADATA.map(s => {
+          const w = r.sectorWeights[s.key];
+          const isSel = appState.sectorFilter === s.key;
+          return `
+            <button type="button" class="sector-card ${isSel ? `selected` : ``}" onclick="selectSectorFilter('${s.key}')">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <strong style="font-family: var(--font-headline); font-size: 0.92rem;">${s.key}</strong>
+                <span style="font-family: var(--font-label); font-size: 0.85rem; color: var(--primary);">${fmtNo(w, 1)} %</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; font-family: var(--font-label); font-size: 0.72rem; color: var(--on-surface-variant);">
+                <span>RC: ${s.rc}</span>
+                <span>σ: ${s.vol}</span>
+              </div>
+            </button>
+          `;
+        }).join(``);
+      }
+
+      // HRP Comparison Chart
+      const canvas = document.getElementById(`hrpChart`);
+      if (!canvas || typeof Chart === `undefined`) return;
+
+      const labels = SECTOR_METADATA.map(s => s.key);
+      const hrpValues = SECTOR_METADATA.map(s => r.sectorWeights[s.key]);
+      let refLabel = `HERC (CVaR)`;
+      let refValues = SECTOR_METADATA.map(s => s.herc);
+      if (appState.allocBenchmark === `obx`) {
+        refLabel = `OBX25 Indeksvekt`;
+        refValues = SECTOR_METADATA.map(s => s.obx);
+      } else if (appState.allocBenchmark === `eq`) {
+        refLabel = `1/N Likevekt`;
+        refValues = SECTOR_METADATA.map(s => s.eq);
+      }
+
+      const c1 = cssVar(`--data-1`);
+      const c2 = cssVar(`--data-2`);
+      const gridColor = cssVar(`--outline-variant`);
+      const textColor = cssVar(`--on-surface-variant`);
+
+      if (hrpChartInstance) hrpChartInstance.destroy();
+      hrpChartInstance = new Chart(canvas.getContext(`2d`), {
+        type: `bar`,
+        data: {
+          labels,
+          datasets: [
+            { label: `HRP Aktiv (%)`, data: hrpValues, backgroundColor: c1, borderRadius: 3 },
+            { label: refLabel + ` (%)`, data: refValues, backgroundColor: c2, borderRadius: 3 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: textColor, font: { family: `Geist Mono` } } }
+          },
+          scales: {
+            x: { ticks: { color: textColor, font: { family: `Geist Mono`, size: 11 } }, grid: { display: false } },
+            y: {
+              beginAtZero: true,
+              max: 36,
+              ticks: { color: textColor, font: { family: `Geist Mono`, size: 11 }, callback: v => `${v}%` },
+              grid: { color: gridColor }
+            }
+          }
+        }
+      });
+    }
+
+    function renderRiskChart() {
+      const canvas = document.getElementById(`riskChart`);
+      if (!canvas || typeof Chart === `undefined`) return;
+      const r = REGIME_DATA[appState.regime] || REGIME_DATA.baseline;
+      const labels = [`D-11`, `D-10`, `D-9`, `D-8`, `D-7`, `D-6`, `D-5`, `D-4`, `D-3`, `D-2`, `D-1`, `I dag`];
+      const isVol = appState.riskView === `vol`;
+      const data = isVol ? r.volSeries : r.ddSeries;
+      const color = isVol ? cssVar(`--data-3`) : cssVar(`--error`);
+      const fill = isVol ? cssVar(`--amber-tint`) : cssVar(`--error-tint`);
+      const gridColor = cssVar(`--outline-variant`);
+      const textColor = cssVar(`--on-surface-variant`);
+
+      if (riskChartInstance) riskChartInstance.destroy();
+      riskChartInstance = new Chart(canvas.getContext(`2d`), {
+        type: `line`,
+        data: {
+          labels,
+          datasets: [{
+            label: isVol ? `GARCH-X Betinget Volatilitet (% p.a.)` : `Portefølje Drawdown (%)`,
+            data,
+            borderColor: color,
+            backgroundColor: fill,
+            borderWidth: 2.2,
+            fill: true,
+            tension: 0.25,
+            pointRadius: 2.5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: textColor, font: { family: `Geist Mono` } } }
+          },
+          scales: {
+            x: { ticks: { color: textColor, font: { family: `Geist Mono`, size: 11 } }, grid: { color: gridColor } },
+            y: {
+              ticks: { color: textColor, font: { family: `Geist Mono`, size: 11 }, callback: v => `${v}%` },
+              grid: { color: gridColor }
+            }
+          }
+        }
+      });
+    }
+
+    function getEnrichedPositions() {
+      const r = REGIME_DATA[appState.regime] || REGIME_DATA.baseline;
+      return POSITIONS.map(p => {
+        const valueMnok = (p.shares * p.last) / 1e6;
+        const weight = (Math.abs(valueMnok) / r.nav) * 100;
+        return {
+          ...p,
+          valueMnok,
+          weight
+        };
+      });
+    }
+
+    function renderSectorFilterPills() {
+      const wrap = document.getElementById(`sector-filter-pills`);
+      if (!wrap) return;
+      const sectors = [`Alle`, `Energi`, `Finans`, `Industri`, `Sjømat`, `Shipping`];
+      wrap.innerHTML = sectors.map(sec => `
+        <button type="button" class="pill-btn ${appState.sectorFilter === sec ? `active` : ``}" onclick="selectSectorFilter('${sec}')">
+          ${sec}
+        </button>
+      `).join(``);
+    }
+
+    function renderPositionsTable() {
+      const tbody = document.getElementById(`positions-tbody`);
+      if (!tbody) return;
+      let rows = getEnrichedPositions();
+
+      if (appState.sectorFilter !== `Alle`) {
+        rows = rows.filter(p => p.sector === appState.sectorFilter);
+      }
+      if (appState.dirFilter !== `Alle`) {
+        rows = rows.filter(p => p.dir === appState.dirFilter);
+      }
+      if (appState.searchQuery.trim() !== ``) {
+        const q = appState.searchQuery.trim().toUpperCase();
+        rows = rows.filter(p => p.ticker.includes(q) || p.name.toUpperCase().includes(q));
+      }
+
+      rows.sort((a, b) => {
+        const k = appState.sortKey;
+        const va = a[k];
+        const vb = b[k];
+        if (typeof va === `string`) {
+          return appState.sortDir === `asc` ? nbCollator.compare(va, vb) : nbCollator.compare(vb, va);
+        }
+        return appState.sortDir === `asc` ? va - vb : vb - va;
+      });
+
+      if (rows.length === 0) {
+        tbody.textContent = ``;
+        const emptyRow = document.createElement(`tr`);
+        const emptyCell = document.createElement(`td`);
+        emptyCell.colSpan = 13;
+        emptyCell.style.textAlign = `center`;
+        emptyCell.style.padding = `var(--space-lg)`;
+        emptyCell.style.color = `var(--on-surface-variant)`;
+        emptyCell.textContent = `Ingen posisjoner matcher valgt filter.`;
+        emptyRow.appendChild(emptyCell);
+        tbody.appendChild(emptyRow);
+        return;
+      }
+
+      tbody.innerHTML = rows.map(p => {
+        const slipClass = p.slippageBps < 3.0 ? `chip-sage` : (p.slippageBps <= 10.0 ? `chip-amber` : `chip-error`);
+        return `
+        <tr data-ticker="${p.ticker}" class="${appState.selectedTicker === p.ticker ? `selected-row` : ``}" onclick="selectPositionRow('${p.ticker}')">
+          <td data-value="${p.ticker}">
+            <strong style="font-family: var(--font-label); color: var(--primary);">${p.ticker}</strong>
+            <div style="font-size: 0.75rem; color: var(--on-surface-variant);">${p.name}</div>
+          </td>
+          <td><span class="chip chip-neutral">${p.sector}</span></td>
+          <td><span class="chip ${p.dir === `LONG` ? `chip-sage` : `chip-error`}">${p.dir}</span></td>
+          <td class="num" data-value="${p.shares}">${fmtNo(p.shares, 0)}</td>
+          <td class="num" data-value="${p.avg}">${fmtNo(p.avg, 2)}</td>
+          <td class="num" data-value="${p.last}">${fmtNo(p.last, 2)}</td>
+          <td class="num" data-value="${p.valueMnok}">${fmtNo(p.valueMnok, 2)}</td>
+          <td class="num" data-value="${p.weight}">${fmtNo(p.weight, 1)} % / <span class="text-muted">${fmtNo(p.targetW, 1)} %</span></td>
+          <td class="num ${p.realized >= 0 ? `text-pos` : `text-neg`}" data-value="${p.realized}">${fmtSigned(p.realized, 2, `M`)}</td>
+          <td class="num ${p.unrealized >= 0 ? `text-pos` : `text-neg`}" data-value="${p.unrealized}">${fmtSigned(p.unrealized, 2, `M`)}</td>
+          <td class="num" data-value="${p.slippageBps}"><span class="chip ${slipClass}">+${fmtNo(p.slippageBps, 1)} bps</span></td>
+          <td class="num ${p.alphaBps >= 0 ? `text-pos` : `text-neg`}" data-value="${p.alphaBps}">${fmtSigned(p.alphaBps, 1, ``)}</td>
+          <td class="num" data-value="${p.vol}">${fmtNo(p.vol, 1)} %</td>
+        </tr>
+      `;
+      }).join(``);
+    }
+
+    function populateTickerSelect() {
+      const sel = document.getElementById(`order-ticker`);
+      if (!sel) return;
+      sel.innerHTML = POSITIONS.map(p => `<option value="${p.ticker}">${p.ticker} — ${p.name} (${fmtNo(p.last, 2)} NOK)</option>`).join(``);
+      sel.value = appState.selectedTicker;
+      const pos = POSITIONS.find(p => p.ticker === appState.selectedTicker) || POSITIONS[0];
+      const limitInput = document.getElementById(`order-limit`);
+      if (limitInput && pos) {
+        limitInput.value = (pos.last * 1.003).toFixed(2);
+      }
+    }
+
+    function computeFrictionEvaluation() {
+      const tickerEl = document.getElementById(`order-ticker`);
+      const limitEl = document.getElementById(`order-limit`);
+      const targetPctEl = document.getElementById(`order-target-pct`);
+      const qtyEl = document.getElementById(`order-qty-num`);
+
+      const ticker = tickerEl ? tickerEl.value : `MOWI`;
+      const pos = POSITIONS.find(p => p.ticker === ticker) || POSITIONS[0];
+      const limit = limitEl ? Math.max(0.1, parseFloat(limitEl.value) || pos.last) : pos.last;
+      const targetPct = targetPctEl ? Math.max(0.05, parseFloat(targetPctEl.value) || 1.2) : 1.2;
+      const qty = qtyEl ? Math.max(100, parseInt(qtyEl.value, 10) || 8000) : 8000;
+
+      const notionalNok = qty * limit;
+      const deltaPrice = limit * (targetPct / 100);
+      const grossProfit = qty * deltaPrice;
+
+      // Realistic friction: spread + slippage + commission/exchange fee + borrow buffer
+      const spreadCost = notionalNok * ((pos.spreadBps / 10000) * 0.5);
+      const slipCost = notionalNok * 0.0007;
+      const regFee = Math.max(75, notionalNok * 0.00025);
+      const borrowBuffer = notionalNok * 0.0002;
+      const totalFriction = spreadCost + slipCost + regFee + borrowBuffer;
+
+      const frictionRatio = totalFriction > 0 ? grossProfit / totalFriction : 0;
+      const collarDevPct = ((limit - pos.last) / pos.last) * 100;
+      const collarBreach = Math.abs(collarDevPct) > 5.0;
+      const notionalBreach = notionalNok > 15000000;
+      const targetTooSmall = targetPct < 0.5;
+      const ratioVeto = frictionRatio < 3.0;
+      const passed = !ratioVeto && !targetTooSmall && !collarBreach && !notionalBreach;
+
+      return {
+        ticker, pos, limit, targetPct, qty, notionalNok, grossProfit, totalFriction,
+        frictionRatio, collarDevPct, collarBreach, notionalBreach, targetTooSmall, ratioVeto, passed
+      };
+    }
+
+    function updateFrictionGuard() {
+      const ev = computeFrictionEvaluation();
+      const chip = document.getElementById(`fg-status-chip`);
+      const fill = document.getElementById(`fg-meter-fill`);
+      const grossEl = document.getElementById(`fg-gross`);
+      const costEl = document.getElementById(`fg-cost`);
+      const collarEl = document.getElementById(`fg-collar`);
+      const vetoMsg = document.getElementById(`fg-veto-msg`);
+      const btnBuy = document.getElementById(`btn-submit-buy`);
+      const btnSell = document.getElementById(`btn-submit-sell`);
+
+      if (grossEl) grossEl.textContent = `${fmtNo(ev.grossProfit, 0)} NOK`;
+      if (costEl) costEl.textContent = `${fmtNo(ev.totalFriction, 0)} NOK`;
+      if (collarEl) {
+        collarEl.textContent = ev.collarBreach
+          ? `KRAGEBRUDD (${fmtSigned(ev.collarDevPct, 2, ` %`)})`
+          : `Innenfor (${fmtSigned(ev.collarDevPct, 2, ` %`)})`;
+        collarEl.className = ev.collarBreach ? `text-neg` : `text-pos`;
+      }
+
+      const meterPct = Math.min(100, (ev.frictionRatio / 6.0) * 100);
+      if (fill) {
+        fill.style.width = `${meterPct}%`;
+        fill.style.backgroundColor = ev.passed ? cssVar(`--tertiary`) : cssVar(`--error`);
+      }
+
+      if (chip) {
+        if (ev.passed) {
+          chip.textContent = `GODKJENT · ${fmtNo(ev.frictionRatio, 2)}x`;
+          chip.className = `chip chip-sage`;
+        } else {
+          chip.textContent = `RISKAGENT VETO · ${fmtNo(ev.frictionRatio, 2)}x`;
+          chip.className = `chip chip-error`;
+        }
+      }
+
+      if (vetoMsg) {
+        if (ev.passed) {
+          vetoMsg.textContent = `Består FMSB-kontroll: Profit-to-Friction ≥ 3,0x, ΔP ≥ 0,5 % og limit innenfor Euronext ±5,0 % priskrage.`;
+          vetoMsg.style.color = cssVar(`--on-surface-variant`);
+        } else {
+          const reasons = [];
+          if (ev.ratioVeto) reasons.push(`Friction Ratio ${fmtNo(ev.frictionRatio, 2)}x < 3,0x`);
+          if (ev.targetTooSmall) reasons.push(`ΔPtarget ${fmtNo(ev.targetPct, 2)}% < 0,50%`);
+          if (ev.collarBreach) reasons.push(`utenfor ±5,0 % AtTheOpening priskrage`);
+          if (ev.notionalBreach) reasons.push(`ordre overstiger maks 15 MNOK`);
+          vetoMsg.textContent = `VETO AKTIVT: ${reasons.join(` · `)}. Juster limit eller målbevegelse før utsendelse.`;
+          vetoMsg.style.color = cssVar(`--error`);
+        }
+      }
+
+      const mnokText = `${fmtNo(ev.notionalNok / 1e6, 2)} MNOK`;
+      if (btnBuy) {
+        btnBuy.textContent = `Send KJØP · ${mnokText}`;
+        btnBuy.disabled = appState.killSwitchActive || !ev.passed;
+      }
+      if (btnSell) {
+        btnSell.textContent = `Send SELG · ${mnokText}`;
+        btnSell.disabled = appState.killSwitchActive || !ev.passed;
+      }
+    }
+
+    function renderBlotter() {
+      const tbody = document.getElementById(`blotter-tbody`);
+      if (!tbody) return;
+      tbody.innerHTML = appState.blotter.map(o => {
+        const isVeto = o.status.includes(`VETO`) || o.status.includes(`KANSELLERT`) || o.status.includes(`AVVIST`);
+        const isApproved = o.status.includes(`GODKJENT`);
+        const chipClass = isVeto ? `chip-error` : (isApproved ? `chip-sage` : `chip-amber`);
+        const collarOk = Math.abs(o.collarPct) <= 5.0;
+        const canAct = !appState.killSwitchActive && o.status === `VENTER GODKJENNING`;
+
+        return `
+          <tr>
+            <td><strong style="font-family: var(--font-label);">${o.ticker}</strong></td>
+            <td><span class="chip ${o.side === `KJØP` ? `chip-sage` : `chip-error`}">${o.side}</span></td>
+            <td class="num">${fmtNo(o.qty, 0)}</td>
+            <td class="num">${fmtNo(o.limit, 2)} / <span class="text-muted">${fmtNo(o.refPrice, 2)}</span></td>
+            <td>
+              <span class="chip ${collarOk ? `chip-cyan` : `chip-amber`}">
+                ${collarOk ? `±5% OK (${fmtSigned(o.collarPct, 2, `%`)})` : `CAVE 1-min (${fmtSigned(o.collarPct, 2, `%`)})`}
+              </span>
+            </td>
+            <td class="num ${o.frictionRatio >= 3.0 ? `text-pos` : `text-neg`}">${fmtNo(o.frictionRatio, 2)}x</td>
+            <td><span class="chip ${chipClass}">${o.status}</span></td>
+            <td class="num">
+              ${canAct ? `
+                <div style="display: inline-flex; gap: 4px;">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="approveBlotterOrder('${o.id}')">Godkjenn</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="rejectBlotterOrder('${o.id}')">Avvis</button>
+                </div>
+              ` : `<span class="data-label">Låst</span>`}
+            </td>
+          </tr>
+        `;
+      }).join(``);
+    }
+
+    function renderControlConsole() {
+      const haltBanner = document.getElementById(`halt-banner`);
+      const stateChip = document.getElementById(`system-state-chip`);
+      const panel = document.getElementById(`control-console-panel`);
+      const killBtn = document.getElementById(`kill-switch-btn`);
+      const gwEl = document.getElementById(`gateway-status-val`);
+      const uncrossBtn = document.getElementById(`btn-uncross-never-chase`);
+
+      if (haltBanner) haltBanner.classList.toggle(`visible`, appState.killSwitchActive);
+      if (panel) panel.classList.toggle(`panel-alert`, appState.killSwitchActive);
+      if (uncrossBtn) uncrossBtn.disabled = appState.killSwitchActive;
+      if (gwEl) {
+        gwEl.textContent = appState.killSwitchActive ? `STRUPET · HALTED` : `0,42 ms · AKTIV`;
+        gwEl.className = appState.killSwitchActive ? `text-neg` : `text-pos`;
+      }
+      if (stateChip) {
+        stateChip.textContent = appState.killSwitchActive ? `HALTED` : `OPERATIV`;
+        stateChip.className = `chip ${appState.killSwitchActive ? `chip-error` : `chip-sage`}`;
+      }
+      if (killBtn) {
+        killBtn.disabled = appState.killSwitchActive;
+        if (appState.killSwitchActive) {
+          killBtn.dataset.armed = `false`;
+          killBtn.textContent = `Nødstopp aktivert`;
+          killBtn.className = `btn btn-danger`;
+        } else if (killBtn.dataset.armed !== `true`) {
+          killBtn.textContent = `Aktiver Nødstopp (Kill Switch)`;
+          killBtn.className = `btn btn-danger`;
+        }
+      }
+
+      const logWrap = document.getElementById(`audit-log-list`);
+      if (logWrap) {
+        logWrap.textContent = ``;
+        const filteredLogs = appState.auditLog.filter(item => {
+          if (appState.auditFilter === `Alle`) return true;
+          if (appState.auditFilter === `Kun Handlingskrevende`) return Boolean(item.actionable) || item.level === `chip-error`;
+          return (item.category || `Fiduciary/Audit`) === appState.auditFilter;
+        });
+
+        for (const item of filteredLogs) {
+          const row = document.createElement(`div`);
+          const sev = item.sevClass || (item.level === `chip-error` ? `sev-critical` : `sev-audit`);
+          row.className = `audit-row ${sev}`;
+
+          const left = document.createElement(`div`);
+          const timeSpan = document.createElement(`span`);
+          timeSpan.style.fontFamily = `var(--font-label)`;
+          timeSpan.style.color = `var(--on-surface-variant)`;
+          timeSpan.style.marginRight = `6px`;
+          timeSpan.textContent = item.time;
+
+          const msgSpan = document.createElement(`span`);
+          msgSpan.textContent = item.msg;
+
+          left.append(timeSpan, msgSpan);
+
+          const chip = document.createElement(`span`);
+          chip.className = `chip ${item.level}`;
+          chip.textContent = item.tag;
+
+          row.append(left, chip);
+          logWrap.appendChild(row);
+        }
+      }
+    }
+
+    function renderPlanner() {
+      const list = document.getElementById(`planner-list`);
+      const chip = document.getElementById(`planner-progress-chip`);
+      if (!list) return;
+
+      const doneCount = appState.planner.filter(x => x.done).length;
+      if (chip) chip.textContent = `${doneCount} / ${appState.planner.length} fullført`;
+
+      list.textContent = ``;
+      for (const item of appState.planner) {
+        const row = document.createElement(`div`);
+        row.className = `planner-row${item.done ? ` done` : ``}`;
+
+        const checkbox = document.createElement(`input`);
+        checkbox.type = `checkbox`;
+        checkbox.className = `planner-check`;
+        checkbox.checked = Boolean(item.done);
+        checkbox.setAttribute(`aria-label`, item.title);
+        checkbox.addEventListener(`change`, () => togglePlannerItem(item.id));
+
+        const timeSpan = document.createElement(`span`);
+        timeSpan.style.fontFamily = `var(--font-label)`;
+        timeSpan.style.fontSize = `0.82rem`;
+        timeSpan.style.color = `var(--primary)`;
+        timeSpan.textContent = item.time;
+
+        const titleSpan = document.createElement(`span`);
+        titleSpan.className = `planner-title`;
+        titleSpan.style.fontSize = `0.875rem`;
+        titleSpan.textContent = item.title;
+
+        const tagSpan = document.createElement(`span`);
+        tagSpan.className = `chip chip-neutral`;
+        tagSpan.textContent = item.tag;
+
+        row.append(checkbox, timeSpan, titleSpan, tagSpan);
+        list.appendChild(row);
+      }
+    }
+
+    // --- Event Handlers (Hoisted function declarations) ---
+
+    function setRegime(regimeKey) {
+      appState.regime = regimeKey;
+      const sel = document.getElementById(`regime-select`);
+      if (sel) sel.value = regimeKey;
+      appendAudit(`Makro-regime endret til: ${REGIME_DATA[regimeKey].label}`, `chip-cyan`, `REGIME`);
+      renderAll();
+      persistState();
+    }
+
+    function setTimeframe(tf) {
+      appState.timeframe = tf;
+      [`intraday`, `1m`, `3m`, `ytd`].forEach(k => {
+        const b = document.getElementById(`tf-${k}`);
+        if (b) b.classList.toggle(`active`, k === tf);
+      });
+      renderNavChart();
+      persistState();
+    }
+
+    function setAllocBenchmark(bm) {
+      appState.allocBenchmark = bm;
+      [`hrp`, `obx`, `eq`].forEach(k => {
+        const b = document.getElementById(`alloc-${k === `hrp` ? `hrp` : k}`);
+        if (b) b.classList.toggle(`active`, (k === `hrp` && bm === `herc`) || k === bm);
+      });
+      renderHrpSection();
+      persistState();
+    }
+
+    function setRiskChartView(view) {
+      appState.riskView = view;
+      const bVol = document.getElementById(`risk-view-vol`);
+      const bDd = document.getElementById(`risk-view-dd`);
+      if (bVol) bVol.classList.toggle(`active`, view === `vol`);
+      if (bDd) bDd.classList.toggle(`active`, view === `dd`);
+      renderRiskChart();
+      persistState();
+    }
+
+    function selectSectorFilter(sector) {
+      appState.sectorFilter = sector;
+      renderSectorFilterPills();
+      renderHrpSection();
+      renderPositionsTable();
+      persistState();
+    }
+
+    function setDirectionFilter(dir) {
+      appState.dirFilter = dir;
+      [`all`, `long`, `short`].forEach(k => {
+        const b = document.getElementById(`dir-${k}`);
+        if (b) b.classList.toggle(`active`, (k === `all` && dir === `Alle`) || k.toUpperCase() === dir);
+      });
+      renderPositionsTable();
+    }
+
+    function setSearchQuery(q) {
+      appState.searchQuery = q;
+      renderPositionsTable();
+    }
+
+    function sortByHeaderButton(button) {
+      const th = button.closest(`th`);
+      const table = document.getElementById(`positions-table`);
+      const tbody = document.getElementById(`positions-tbody`);
+      if (!th || !table || !tbody) return;
+
+      const key = th.dataset.sortKey;
+      const type = th.dataset.type || `text`;
+      const prevAria = th.getAttribute(`aria-sort`);
+      const direction = prevAria === `ascending` ? `descending` : `ascending`;
+      appState.sortKey = key;
+      appState.sortDir = direction === `ascending` ? `asc` : `desc`;
+
+      for (const header of table.tHead.rows[0].cells) {
+        header.removeAttribute(`aria-sort`);
+      }
+      th.setAttribute(`aria-sort`, direction);
+
+      const currentRows = [...tbody.querySelectorAll(`tr[data-ticker]`)];
+      if (currentRows.length > 0) {
+        const colIdx = th.cellIndex;
+        const factor = direction === `ascending` ? 1 : -1;
+        const valMap = new Map(
+          currentRows.map(row => [row, row.cells[colIdx].dataset.value ?? row.cells[colIdx].textContent.trim()])
+        );
+        currentRows.sort((a, b) => {
+          const va = valMap.get(a);
+          const vb = valMap.get(b);
+          return factor * (type === `number` ? Number(va) - Number(vb) : nbCollator.compare(va, vb));
+        });
+        for (const row of currentRows) {
+          if (typeof tbody.moveBefore === `function`) {
+            tbody.moveBefore(row, null);
+          } else {
+            tbody.appendChild(row);
+          }
+        }
+        const statusEl = document.getElementById(`positions-sort-status`);
+        if (statusEl) {
+          statusEl.textContent = `Sortert etter ${button.textContent.trim()}, ${direction === `ascending` ? `stigende` : `synkende`}, ${currentRows.length} rader`;
+        }
+      } else {
+        renderPositionsTable();
+      }
+    }
+
+    function selectPositionRow(ticker) {
+      appState.selectedTicker = ticker;
+      populateTickerSelect();
+      const tbody = document.getElementById(`positions-tbody`);
+      if (tbody) {
+        for (const row of tbody.querySelectorAll(`tr[data-ticker]`)) {
+          row.classList.toggle(`selected-row`, row.dataset.ticker === ticker);
+        }
+      }
+      updateFrictionGuard();
+      persistState();
+    }
+
+    function onOrderTickerChange(ticker) {
+      appState.selectedTicker = ticker;
+      const pos = POSITIONS.find(p => p.ticker === ticker);
+      const limitInput = document.getElementById(`order-limit`);
+      if (pos && limitInput) {
+        limitInput.value = (pos.last * 1.003).toFixed(2);
+      }
+      renderPositionsTable();
+      updateFrictionGuard();
+      persistState();
+    }
+
+    function syncQtyFromSlider(val) {
+      const numEl = document.getElementById(`order-qty-num`);
+      if (numEl) numEl.value = val;
+      updateFrictionGuard();
+    }
+
+    function syncQtyFromNumber(val) {
+      const sliderEl = document.getElementById(`order-qty-slider`);
+      if (sliderEl) sliderEl.value = Math.min(60000, Math.max(500, parseInt(val, 10) || 500));
+      updateFrictionGuard();
+    }
+
+    function submitOpeningOrder(side) {
+      if (appState.killSwitchActive) return;
+      const ev = computeFrictionEvaluation();
+      if (!ev.passed) return;
+
+      const newOrder = {
+        id: `ord-${Date.now()}`,
+        ticker: ev.ticker,
+        side,
+        qty: ev.qty,
+        limit: ev.limit,
+        refPrice: ev.pos.last,
+        collarPct: ev.collarDevPct,
+        frictionRatio: ev.frictionRatio,
+        status: `GODKJENT (AtTheOpening)`
+      };
+      appState.blotter.unshift(newOrder);
+      appendAudit(`Forvalter sendte ${side} ${fmtNo(ev.qty, 0)} ${ev.ticker} @ ${fmtNo(ev.limit, 2)} NOK (Friksjon ${fmtNo(ev.frictionRatio, 2)}x).`, `chip-sage`, `ORDRE`);
+      renderBlotter();
+      renderControlConsole();
+      persistState();
+    }
+
+    function approveBlotterOrder(id) {
+      if (appState.killSwitchActive) return;
+      const ord = appState.blotter.find(o => o.id === id);
+      if (!ord) return;
+      if (ord.frictionRatio < 3.0) {
+        ord.status = `VETO (< 3,0x Friksjon)`;
+        appendAudit(`RiskAgent blokkerte godkjenning for ${ord.ticker}: friksjon ${fmtNo(ord.frictionRatio, 2)}x < 3,0x.`, `chip-error`, `VETO`);
+      } else {
+        ord.status = `GODKJENT (AtTheOpening)`;
+        appendAudit(`Godkjente ${ord.side} ${fmtNo(ord.qty, 0)} ${ord.ticker} i åpningsauksjonen.`, `chip-sage`, `GODKJENT`);
+      }
+      renderBlotter();
+      renderControlConsole();
+      persistState();
+    }
+
+    function rejectBlotterOrder(id) {
+      if (appState.killSwitchActive) return;
+      const ord = appState.blotter.find(o => o.id === id);
+      if (!ord) return;
+      ord.status = `AVVIST AV FORVALTER`;
+      appendAudit(`Avviste ${ord.side} ${fmtNo(ord.qty, 0)} ${ord.ticker} manuelt.`, `chip-amber`, `AVVIST`);
+      renderBlotter();
+      renderControlConsole();
+      persistState();
+    }
+
+    async function syncHaltWithBackend(armState) {
+      if (window.location.protocol === `file:`) return;
+      try {
+        await fetch(`/api/halt`, {
+          method: `POST`,
+          headers: { 'Content-Type': `application/json` },
+          body: JSON.stringify({ arm: armState, actor: `PMS_CRO_CONSOLE` })
+        });
+      } catch (err) {
+        // Standalone / static GitHub Pages mode
+      }
+    }
+
+    function setAuditFilter(filterKey) {
+      appState.auditFilter = filterKey;
+      [`Alle`, `Kun Handlingskrevende`, `Fiduciary/Audit`, `Makro/Olje`].forEach(k => {
+        const b = document.getElementById(`af-${k}`);
+        if (b) b.classList.toggle(`active`, k === filterKey);
+      });
+      renderControlConsole();
+    }
+
+    function toggleCompactMode(enabled) {
+      appState.compactMode = Boolean(enabled);
+      document.body.classList.toggle(`compact-mode`, appState.compactMode);
+      const sw = document.getElementById(`compact-mode-switch`);
+      if (sw) sw.checked = appState.compactMode;
+      persistState();
+    }
+
+    function runUncrossAndNeverChase() {
+      if (appState.killSwitchActive || appState.outboundApiThrottled) return;
+      let filledCnt = 0;
+      let purgedCnt = 0;
+      appState.blotter = appState.blotter.map(o => {
+        if (o.status.includes(`GODKJENT`) && Math.abs(o.collarPct) <= 5.0 && o.frictionRatio >= 3.0) {
+          filledCnt += 1;
+          return { ...o, status: `UTFYLT @ 09:00:02 (+2,4 bps)` };
+        }
+        if (o.status.includes(`VENTER`) || o.status.includes(`VETO`) || Math.abs(o.collarPct) > 5.0) {
+          purgedCnt += 1;
+          return { ...o, status: `CANCELLED_UNFILLED (Never-Chase 09:00:15)` };
+        }
+        return o;
+      });
+      appendAudit(
+        `09:00:15 CET Never-Chase utført: ${filledCnt} AtTheOpening-ordrer matchet i likevektskurs; ${purgedCnt} rest-/kragebrudd-ordrer slettet umiddelbart.`,
+        `chip-cyan`,
+        `NEVER-CHASE`,
+        `Fiduciary/Audit`,
+        false
+      );
+      renderBlotter();
+      renderControlConsole();
+      persistState();
+    }
+
+    function injectIntradayAiBriefing() {
+      appendAudit(
+        `AI Desk Analyst (Intradag-sjekk): Ryktestrøm på X om tankskip i Rødehavet bekreftet uten skade på tonnasje (FRO/SUBC). Hold posisjoner — ingen likviditetsflukt.`,
+        `chip-sage`,
+        `AI-BRIEF`,
+        `Makro/Olje`,
+        false
+      );
+      renderControlConsole();
+      persistState();
+    }
+
+    function triggerKillSwitch(btn) {
+      if (appState.killSwitchActive) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        let rem = 5;
+        btn.textContent = `Bekreft FULL NØDSTOPP (${rem}s)`;
+        btn.className = `btn btn-danger-armed`;
+        clearInterval(killArmTimer);
+        killArmTimer = setInterval(() => {
+          rem -= 1;
+          if (rem <= 0) {
+            clearInterval(killArmTimer);
+            btn.dataset.armed = `false`;
+            btn.textContent = `Aktiver Nødstopp (Kill Switch)`;
+            btn.className = `btn btn-danger`;
+          } else {
+            btn.textContent = `Bekreft FULL NØDSTOPP (${rem}s)`;
+          }
+        }, 1000);
+        return;
+      }
+      clearInterval(killArmTimer);
+      btn.dataset.armed = `false`;
+      appState.killSwitchActive = true;
+      appState.outboundApiThrottled = true;
+      appState.blotter = appState.blotter.map(o =>
+        (o.status === `VENTER GODKJENNING` || o.status.includes(`GODKJENT`))
+          ? { ...o, status: `KANSELLERT (KILL SWITCH)` }
+          : o
+      );
+      syncHaltWithBackend(true);
+      appendAudit(
+        `NØDSTOPP AKTIVERT (H-01): Utgående Saxo OpenAPI strupet, alle åpne ordrer kansellert, og HALT.lock loggført til DuckDB.`,
+        `chip-error`,
+        `HALT`,
+        `Kun Handlingskrevende`,
+        true
+      );
+      renderAll();
+      persistState();
+    }
+
+    function disengageKillSwitch() {
+      clearInterval(killArmTimer);
+      appState.killSwitchActive = false;
+      appState.outboundApiThrottled = false;
+      syncHaltWithBackend(false);
+      appendAudit(`Nødstopp låst opp — API-struping opphevet, HALT.lock fjernet og systemstatus tilbakeført til OPERATIV.`, `chip-cyan`, `OPPLÅST`, `Fiduciary/Audit`, false);
+      renderAll();
+      persistState();
+    }
+
+    function togglePlannerItem(id) {
+      const item = appState.planner.find(p => p.id === id);
+      if (!item) return;
+      item.done = !item.done;
+      renderPlanner();
+      persistState();
+    }
+
+    function addPlannerItem(event) {
+      event.preventDefault();
+      const timeEl = document.getElementById(`new-task-time`);
+      const textEl = document.getElementById(`new-task-text`);
+      if (!textEl || textEl.value.trim() === ``) return;
+      const timeVal = timeEl && timeEl.value.trim() ? timeEl.value.trim() : `12:00`;
+      appState.planner.push({
+        id: `pl-${Date.now()}`,
+        time: timeVal,
+        title: textEl.value.trim(),
+        tag: `Forvalter`,
+        done: false
+      });
+      textEl.value = ``;
+      renderPlanner();
+      persistState();
+    }
+
+    async function exportPortfolioExcel() {
+      if (window.location.protocol !== `file:`) {
+        try {
+          const resp = await fetch(`/api/export-excel`);
+          if (resp.ok) {
+            const blob = await resp.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement(`a`);
+            link.href = url;
+            link.download = `obx_portfolio_reconciliation.xlsx`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+            appendAudit(`Eksporterte trippel-synkronisert Excel-arbeidsbok (obx_portfolio_reconciliation.xlsx).`, `chip-cyan`, `EXCEL`, `Fiduciary/Audit`, false);
+            renderControlConsole();
+            return;
+          }
+        } catch (err) {
+          // Fall back to CSV if static/offline
+        }
+      }
+      exportPortfolioCsv();
+    }
+
+    function exportPortfolioCsv() {
+      const rows = getEnrichedPositions();
+      const header = `Ticker,Navn,Sektor,Retning,Antall,Snittkurs,Siste,Verdi_MNOK,Vekt_Pct,HRP_Maal_Pct,Realisert_MNOK,Urealisert_MNOK,Slippage_bps,Alpha_bps,GARCHX_Vol_Pct`;
+      const body = rows.map(p =>
+        `${p.ticker},${p.name},${p.sector},${p.dir},${p.shares},${p.avg},${p.last},${p.valueMnok.toFixed(3)},${p.weight.toFixed(2)},${p.targetW},${p.realized},${p.unrealized},${p.slippageBps},${p.alphaBps},${p.vol}`
+      ).join(`\n`);
+      const csvContent = `${header}\n${body}`;
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: csvContent,
+          contentType: `text/csv`,
+          encoding: `UTF-8`,
+          filename: `obx25_pms_rapport.csv`
+        });
+      } else {
+        const blob = new Blob([`\uFEFF` + csvContent], { type: `text/csv;charset=utf-8;` });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement(`a`);
+        link.href = url;
+        link.download = `obx25_pms_rapport.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      }
+      appendAudit(`Eksporterte porteføljerapport (obx25_pms_rapport.csv).`, `chip-cyan`, `EKSPORT`);
+      renderControlConsole();
+    }
+
+    function resetWorkspaceState(btn) {
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.textContent = `Bekreft tilbakestilling`;
+        return;
+      }
+      btn.dataset.armed = `false`;
+      btn.textContent = `Tilbakestill økt`;
+      appState = {
+        regime: `baseline`,
+        timeframe: `intraday`,
+        allocBenchmark: `herc`,
+        riskView: `vol`,
+        sectorFilter: `Alle`,
+        dirFilter: `Alle`,
+        searchQuery: ``,
+        sortKey: `valueMnok`,
+        sortDir: `desc`,
+        selectedTicker: `MOWI`,
+        killSwitchActive: false,
+        blotter: JSON.parse(JSON.stringify(DEFAULT_BLOTTER)),
+        planner: JSON.parse(JSON.stringify(DEFAULT_PLANNER)),
+        auditLog: JSON.parse(JSON.stringify(DEFAULT_AUDIT))
+      };
+      const regSel = document.getElementById(`regime-select`);
+      if (regSel) regSel.value = `baseline`;
+      populateTickerSelect();
+      renderAll();
+      persistState();
+    }
+
+    function renderAll() {
+      renderKpisAndSpillovers();
+      renderNavChart();
+      renderHrpSection();
+      renderSectorFilterPills();
+      renderPositionsTable();
+      renderRiskChart();
+      updateFrictionGuard();
+      renderBlotter();
+      renderControlConsole();
+      renderPlanner();
+    }
+
+    async function hydrateFromLiveBackend() {
+      if (window.location.protocol === `file:`) return;
+      try {
+        const resp = await fetch(`/api/status`, { headers: { Accept: `application/json` } });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const badge = document.getElementById(`backend-status-chip`);
+        if (badge) {
+          badge.textContent = `Live API · DuckDB Tilkoblet`;
+          badge.className = `chip chip-sage`;
+        }
+        if (typeof data.halt_active === `boolean`) {
+          appState.killSwitchActive = data.halt_active;
+        }
+        if (data.latest_packet && data.latest_packet.quant) {
+          const q = data.latest_packet.quant;
+          if (typeof q.forecast_gap_bps === `number`) {
+            const pct = (q.forecast_gap_bps / 100).toFixed(2).replace(`.`, `,`);
+            REGIME_DATA.baseline.ridgeGap = `${q.forecast_gap_bps >= 0 ? `+` : ``}${pct} %`;
+          }
+          if (typeof q.garchx_daily_vol_pct === `number`) {
+            const annVol = Math.round(q.garchx_daily_vol_pct * Math.sqrt(252) * 10) / 10;
+            REGIME_DATA.baseline.garchVol = annVol;
+          }
+        }
+        if (Array.isArray(data.daily_pnl_ledger) && data.daily_pnl_ledger.length > 0) {
+          const lastPnl = data.daily_pnl_ledger[data.daily_pnl_ledger.length - 1];
+          const retBps = parseFloat(lastPnl.net_return_bps);
+          if (!Number.isNaN(retBps)) {
+            REGIME_DATA.baseline.alphaBps = retBps;
+          }
+        }
+        renderAll();
+      } catch (err) {
+        // Static / GitHub Pages mode — keep standalone simulation defaults
+      }
+    }
+
+    function wireSortablePositionsTable() {
+      const table = document.getElementById(`positions-table`);
+      if (!table) return;
+      table.addEventListener(`command`, event => {
+        if (event.command === `--sort`) {
+          sortByHeaderButton(event.source);
+        }
+      });
+      if (!(`commandForElement` in HTMLButtonElement.prototype)) {
+        for (const button of table.tHead.querySelectorAll(`button[command="--sort"]`)) {
+          button.addEventListener(`click`, () => sortByHeaderButton(button));
+        }
+      }
+    }
+
+    async function initApp() {
+      let saved = null;
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          saved = await window.notebookAppApi.getAppState();
+        } catch (err) {
+          saved = null;
+        }
+      }
+      if (!saved) {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (raw) saved = JSON.parse(raw);
+        } catch (err) {
+          saved = null;
+        }
+      }
+
+      if (saved && typeof saved === `object`) {
+        if (saved.regime && REGIME_DATA[saved.regime]) appState.regime = saved.regime;
+        if (saved.timeframe) appState.timeframe = saved.timeframe;
+        if (saved.allocBenchmark) appState.allocBenchmark = saved.allocBenchmark;
+        if (saved.riskView) appState.riskView = saved.riskView;
+        if (saved.sectorFilter) appState.sectorFilter = saved.sectorFilter;
+        if (saved.selectedTicker) appState.selectedTicker = saved.selectedTicker;
+        if (typeof saved.killSwitchActive === `boolean`) appState.killSwitchActive = saved.killSwitchActive;
+        if (Array.isArray(saved.blotter) && saved.blotter.length > 0) appState.blotter = saved.blotter;
+        if (Array.isArray(saved.planner) && saved.planner.length > 0) appState.planner = saved.planner;
+        if (Array.isArray(saved.auditLog) && saved.auditLog.length > 0) appState.auditLog = saved.auditLog;
+      }
+
+      const regSel = document.getElementById(`regime-select`);
+      if (regSel) regSel.value = appState.regime;
+
+      [`intraday`, `1m`, `3m`, `ytd`].forEach(k => {
+        const b = document.getElementById(`tf-${k}`);
+        if (b) b.classList.toggle(`active`, k === appState.timeframe);
+      });
+
+      const bVol = document.getElementById(`risk-view-vol`);
+      const bDd = document.getElementById(`risk-view-dd`);
+      if (bVol) bVol.classList.toggle(`active`, appState.riskView === `vol`);
+      if (bDd) bDd.classList.toggle(`active`, appState.riskView === `dd`);
+
+      if (!(`switch` in HTMLInputElement.prototype)) {
+        import(`https://cdn.jsdelivr.net/npm/input-switch-polyfill@1/+esm`).catch(() => {});
+      }
+
+      const defaultCompact = window.innerWidth < 1440 || window.innerHeight <= 900;
+      const useCompact = saved && typeof saved.compactMode === `boolean` ? saved.compactMode : defaultCompact;
+      toggleCompactMode(useCompact);
+
+      populateTickerSelect();
+      wireSortablePositionsTable();
+      renderAll();
+      hydrateFromLiveBackend();
+
+      if (window.lucide && typeof window.lucide.createIcons === `function`) {
+        window.lucide.createIcons();
+      }
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, initApp);
+  </script>
+</body>
+</html>
