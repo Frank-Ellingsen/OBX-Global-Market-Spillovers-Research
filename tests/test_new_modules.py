@@ -22,6 +22,7 @@ for p in (PROJECT_ROOT, VAULT_SCRIPTS):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+from agents.fmsb_risk_guardrails import FMSBRiskGuardrails
 from agents.news_and_narrative_agent import (
     SCENARIOS,
     AuctionExecutionRouter,
@@ -29,7 +30,9 @@ from agents.news_and_narrative_agent import (
 )
 from agents.orchestrator import run_preopen_cycle
 from app_spillover_workbench import execute_readonly_duckdb, load_market_data
-from scripts.daily_scheduler_and_pnl_reconciler import OBXDailyOrchestrator
+from scripts.daily_scheduler_and_pnl_reconciler import OBXDailyOrchestrator, OBXDailyOrchestratorV3
+from scripts.obx_autonomous_trader_100k import OBXAutonomousTrader100k
+from scripts.telegram_notifier import TelegramNotifier
 from update_vectordb import MarkdownHeaderChunker, run_vectordb_update
 
 
@@ -319,6 +322,204 @@ class TestIncorporatedModules(unittest.TestCase):
                 self.assertIn("spreadsheetml.sheet", xl_resp.headers.get("Content-Type", ""))
                 xl_bytes = xl_resp.read()
                 self.assertTrue(xl_bytes.startswith(b"PK"))
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_08_fmsb_guardrails_telegram_v3_and_autonomous_pms(self):
+        import threading
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+        import control_server
+
+        # 1. Verify FMSBRiskGuardrails Rules 1-5 directly
+        gr = FMSBRiskGuardrails()
+        env_crisis = gr.validate_pre_open_environment(vix=27.8, m5_prior_bps=45.0, agent_shift_bps=-10.0, agent_confidence=0.6)
+        self.assertFalse(env_crisis[0].passed)
+        self.assertEqual(env_crisis[0].rule_name, "RULE_4_VIX_CIRCUIT_BREAKER")
+
+        env_div = gr.validate_pre_open_environment(vix=16.5, m5_prior_bps=80.0, agent_shift_bps=-15.0, agent_confidence=0.80)
+        self.assertTrue(any(r.rule_name == "RULE_4_DIVERGENCE_BRAKE" and r.action_required == "SCALE_EXPOSURE_50_PCT" for r in env_div))
+
+        t_checks = gr.validate_order_ticket(
+            ticker="EQNR.OL",
+            direction="BUY",
+            shares=50_000,
+            limit_price=300.0,
+            indicative_price=295.0,
+            portfolio_nav=10_000_000.0,
+            adv_shares=2_000_000,
+        )
+        failed_rules = {r.rule_name for r in t_checks if not r.passed}
+        self.assertIn("RULE_1_FAT_FINGER_NAV_CAP", failed_rules)
+        self.assertIn("RULE_1_ADV_PARTICIPATION_CAP", failed_rules)
+        self.assertIn("RULE_2_HARD_PRICE_COLLAR", failed_rules)
+
+        nc_fail = gr.enforce_never_chase("PARTIALLY_FILLED", unfilled_shares=150)
+        self.assertFalse(nc_fail.passed)
+        nc_ok = gr.enforce_never_chase("CANCELLED_UNFILLED", unfilled_shares=150)
+        self.assertTrue(nc_ok.passed)
+
+        # 2. Verify TelegramNotifier mock-mode dispatch & edge-case safety
+        tn = TelegramNotifier(mock_mode=True, quiet_mock=True)
+        self.assertTrue(tn.notify_pre_open_briefing("2026-12-04", 85.0, 65.0, 120.0, 16.5, -5.0, 0.65))
+        self.assertTrue(tn.notify_uncrossing_reconcile("2026-12-04", 0, 0, 0.0, []))
+        self.assertTrue(tn.notify_circuit_breaker("2026-12-04", "VIX >= 25.0", "100% cash"))
+        self.assertEqual(len(tn.sent_messages), 3)
+        self.assertIn("CIRCUIT BREAKER AKTIVERT", tn.sent_messages[-1])
+
+        # 3. Verify OBXDailyOrchestratorV3 circuit breaker + 4-stage Telegram dispatch
+        tmp_dir = Path(tempfile.mkdtemp(prefix="obx_v3_test_"))
+        try:
+            orch_v3 = OBXDailyOrchestratorV3(
+                initial_capital=1_000_000.0,
+                friction_bps=5.0,
+                db_path=":memory:",
+                excel_path=tmp_dir / "obx_v3_recon.xlsx",
+                csv_dir=tmp_dir,
+                roll_nav=False,
+                mock_telegram=True,
+                quiet_telegram=True,
+            )
+            cb_ok, cb_orders, _ = orch_v3.run_pre_open_pipeline(
+                "2026-12-04",
+                market_shock_inputs={
+                    "sp500_ret": -0.015,
+                    "nikkei_ret": -0.018,
+                    "brent_ret": -0.025,
+                    "usdnok_ret": 0.012,
+                    "vix": 27.8,
+                    "agent_shift_bps": -20.0,
+                    "agent_confidence": 0.80,
+                },
+            )
+            self.assertFalse(cb_ok)
+            self.assertEqual(len(cb_orders), 0)
+            self.assertTrue(any("CIRCUIT BREAKER" in m for m in orch_v3.notifier.sent_messages))
+
+            orch_v3.notifier.sent_messages.clear()
+            ok, orders, f_mult = orch_v3.run_pre_open_pipeline("2026-12-05")
+            self.assertTrue(ok)
+            filled = orch_v3.reconcile_opening_auction("2026-12-05", orders)
+            summary = orch_v3.reconcile_post_close_eod("2026-12-05", filled, f_mult)
+            self.assertEqual(summary.gatekeeper_status, "APPROVED_3X")
+            # 4 Telegram dispatches: 08:35 briefing, 08:50 order proposal, 09:00:15 uncross, 16:30 EOD
+            self.assertEqual(len(orch_v3.notifier.sent_messages), 4)
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+        # 4. Verify Autonomous Trading PMS route (/autonomous) + hardened DOM & color-scheme meta
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), control_server.CockpitHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/autonomous", timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
+                auto_html = resp.read().decode("utf-8")
+                self.assertIn('<meta name="color-scheme" content="light dark">', auto_html)
+                self.assertNotIn("<api-shim>", auto_html)
+                self.assertNotIn(".innerHTML", auto_html)
+                self.assertIn("killArmTimer", auto_html)
+                self.assertIn("hydrateAutonomousFromBackend()", auto_html)
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/OBX_Autonomous_Trading_PMS.html", timeout=5) as resp2:
+                self.assertEqual(resp2.status, 200)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_09_autonomous_trader_100k_sleeve_and_batch_launcher(self):
+        import json
+        import threading
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+        import control_server
+
+        # 1. Verify run_obx_trader_100k.bat and unified scripts/setup_task_scheduler.ps1
+        bat_100k = (PROJECT_ROOT / "run_obx_trader_100k.bat").read_text(encoding="utf-8")
+        ps_sched = (PROJECT_ROOT / "scripts" / "setup_task_scheduler.ps1").read_text(encoding="utf-8")
+        self.assertIn(r"scripts\obx_autonomous_trader_100k.py", bat_100k)
+        self.assertIn(r"07_backtest\obx_portfolio_reconciliation_100k.xlsx", bat_100k)
+        self.assertNotIn("finance_knowledge_bank", bat_100k)
+        self.assertFalse((PROJECT_ROOT / "obx_autonomous_trader_100k.py").exists())
+        self.assertFalse((PROJECT_ROOT / "setup_tasks.ps1").exists())
+        self.assertIn("OBX25_TradingDesk_Morning_0835", ps_sched)
+        self.assertIn("OBX25_TradingDesk_Evening_1625", ps_sched)
+        self.assertIn("-RunLevel Limited", ps_sched)
+        self.assertIn("-WakeToRun", ps_sched)
+
+        # 2. Verify OBXAutonomousTrader100k start-day execution, NAV compounding, VIX circuit breaker, and Tufte Excel
+        tmp_dir = Path(tempfile.mkdtemp(prefix="obx_100k_test_"))
+        try:
+            xlsx_100k = tmp_dir / "obx_portfolio_reconciliation_100k.xlsx"
+            csv_100k = tmp_dir / "100k_sleeve"
+            rep_100k = tmp_dir / "reports"
+
+            trader = OBXAutonomousTrader100k(
+                initial_capital=100_000.0,
+                friction_bps=5.0,
+                db_path=":memory:",
+                excel_path=xlsx_100k,
+                csv_dir=csv_100k,
+                reports_dir=rep_100k,
+                roll_nav=True,
+                mock_telegram=True,
+                quiet_telegram=True,
+            )
+
+            # Day 1 (2026-11-30): 7/7 fills, ~+28 bps net gain on 100k start portfolio
+            s1 = trader.execute_start_day("2026-11-30")
+            self.assertEqual(s1.nav_start_nok, 100_000.0)
+            self.assertEqual(s1.orders_placed, 7)
+            self.assertEqual(s1.orders_filled, 7)
+            self.assertGreater(s1.nav_end_nok, 100_250.0)
+            self.assertEqual(len(trader.notifier.sent_messages), 4)
+            self.assertTrue((rep_100k / "daily_pnl_report_100k_2026-11-30.md").exists())
+
+            # Day 2 (2026-12-01): Rolling NAV continuity + Never-Chase collar breach on FRO.OL
+            s2 = trader.execute_start_day("2026-12-01", auction_uncross_slips={"FRO.OL": 45.0})
+            self.assertAlmostEqual(s2.nav_start_nok, s1.nav_end_nok, places=2)
+            self.assertEqual(s2.orders_placed, 7)
+            self.assertEqual(s2.orders_filled, 6)
+
+            # Day 3 (2026-12-02): VIX >= 25.0 systemic circuit breaker holds 100% cash
+            s3 = trader.execute_start_day("2026-12-02", market_shock_inputs={"vix": 28.4})
+            self.assertEqual(s3.gatekeeper_status, "VETOED_VIX")
+            self.assertEqual(s3.orders_placed, 0)
+            self.assertAlmostEqual(s3.nav_end_nok, s2.nav_end_nok, places=2)
+
+            wb = openpyxl.load_workbook(xlsx_100k)
+            try:
+                self.assertEqual(wb.sheetnames, ["Daily_PnL_Ledger", "Orders_Blotter", "Active_Positions"])
+                self.assertFalse(wb["Daily_PnL_Ledger"].views.sheetView[0].showGridLines)
+                self.assertEqual(wb["Daily_PnL_Ledger"].max_row, 4)  # Header + 3 days
+            finally:
+                wb.close()
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+        # 3. Verify Cockpit exposes 100k sleeve status + /api/export-excel?sleeve=100k + capital selector in /autonomous
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), control_server.CockpitHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=5) as st_resp:
+                st_payload = json.loads(st_resp.read().decode("utf-8"))
+                self.assertIn("daily_pnl_ledger_100k", st_payload)
+                self.assertGreaterEqual(len(st_payload["daily_pnl_ledger_100k"]), 1)
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/export-excel?sleeve=100k", timeout=5) as xl_resp:
+                self.assertEqual(xl_resp.status, 200)
+                self.assertIn("obx_portfolio_reconciliation_100k.xlsx", xl_resp.headers.get("Content-Disposition", ""))
+                self.assertTrue(xl_resp.read().startswith(b"PK"))
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/autonomous", timeout=5) as auto_resp:
+                auto_html = auto_resp.read().decode("utf-8")
+                self.assertIn('id="capital-select"', auto_html)
+                self.assertIn("changeCapitalScale(", auto_html)
         finally:
             srv.shutdown()
             srv.server_close()

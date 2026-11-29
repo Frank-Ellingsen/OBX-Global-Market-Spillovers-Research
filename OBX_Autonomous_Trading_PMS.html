@@ -1,0 +1,3425 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem("color-scheme") ?? "light dark";
+    } catch (e) {}
+  </script>
+  <meta name="artifact-type" content="dashboard">
+  <meta name="design-style" content="aurora">
+  <title>OBX25 Autonomt Forvaltningssystem — Global Markedssmitte &amp; Papirhandel</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    :root {
+      color-scheme: light dark;
+
+      /* Aurora Dark Tokens */
+      --background: #0c1214;
+      --surface-container-low: #111a1e;
+      --surface-container: #152024;
+      --surface-container-high: #1c2a30;
+
+      --on-surface: #edf3f5;
+      --on-surface-variant: #94a8b0;
+
+      --outline: #38515c;
+      --outline-variant: #213138;
+
+      --primary: #63c7d6;
+      --on-primary: #081214;
+      --primary-container: #163840;
+      --on-primary-container: #c7f0f7;
+      --secondary: #5d7882;
+      --tertiary: #87d69b;
+      --error: #f27474;
+      --on-error: #1a0606;
+
+      --data-1: #63c7d6;
+      --data-2: #87d69b;
+      --data-3: #e8b954;
+      --data-4: #f08c70;
+      --data-context: #415861;
+
+      /* Shared Semantic & Effect Tokens */
+      --positive: #87d69b;
+      --warning: #e8b954;
+      --focus: #63c7d6;
+      --danger-surface: #361418;
+      --danger-border: #8f3038;
+      --danger-solid: #d63b42;
+      --on-danger-solid: #ffffff;
+
+      --font-headline: 'Instrument Sans', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #162226 0%, #111a1e 100%);
+      --heading-tracking: -0.025em;
+      --label-tracking: 0.06em;
+      --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+      --amber-tint: color-mix(in srgb, var(--warning) 14%, transparent);
+      --error-tint: color-mix(in srgb, var(--error) 14%, transparent);
+      --chart-fill: color-mix(in srgb, var(--primary) 12%, transparent);
+
+      /* Dashboard Type Scale */
+      --display-size: clamp(1.65rem, 1.35rem + 1vw, 2.15rem);
+      --headline-size: clamp(1.15rem, 1.05rem + 0.4vw, 1.375rem);
+      --subhead-size: clamp(1rem, 0.95rem + 0.2vw, 1.125rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.12vw, 0.98rem);
+      --label-size: 0.75rem;
+
+      /* Spacing Scale */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+
+      accent-color: var(--primary);
+
+      &:has(> head > meta[name="color-scheme"][content="dark"]) {
+        color-scheme: dark;
+      }
+      &:has(> head > meta[name="color-scheme"][content="light"]) {
+        color-scheme: light;
+      }
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root:not(:has(> head > meta[name="color-scheme"][content="dark"])) {
+        --background: #f3f7f8;
+        --surface-container-low: #ffffff;
+        --surface-container: #e8eff1;
+        --surface-container-high: #dce6e9;
+
+        --on-surface: #0f1c20;
+        --on-surface-variant: #485e66;
+
+        --outline: #7b949e;
+        --outline-variant: #cfdde2;
+
+        --primary: #0e6f80;
+        --on-primary: #ffffff;
+        --primary-container: #d2edf2;
+        --on-primary-container: #073840;
+        --secondary: #4e6770;
+        --tertiary: #1f7a4c;
+        --error: #c43131;
+        --on-error: #ffffff;
+
+        --data-1: #0e6f80;
+        --data-2: #1f7a4c;
+        --data-3: #b57709;
+        --data-4: #c44b2b;
+        --data-context: #7b949e;
+
+        --positive: #1f7a4c;
+        --warning: #b57709;
+        --focus: #0e6f80;
+        --danger-surface: #fdeaea;
+        --danger-border: #e59c9c;
+        --danger-solid: #c4272f;
+        --on-danger-solid: #ffffff;
+
+        --panel-gradient: linear-gradient(180deg, #ffffff 0%, #f6fafb 100%);
+        --chart-fill: color-mix(in srgb, var(--primary) 10%, transparent);
+      }
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="light"]),
+    [data-theme="light"] {
+      color-scheme: light;
+      --background: #f3f7f8;
+      --surface-container-low: #ffffff;
+      --surface-container: #e8eff1;
+      --surface-container-high: #dce6e9;
+
+      --on-surface: #0f1c20;
+      --on-surface-variant: #485e66;
+
+      --outline: #7b949e;
+      --outline-variant: #cfdde2;
+
+      --primary: #0e6f80;
+      --on-primary: #ffffff;
+      --primary-container: #d2edf2;
+      --on-primary-container: #073840;
+      --secondary: #4e6770;
+      --tertiary: #1f7a4c;
+      --error: #c43131;
+      --on-error: #ffffff;
+
+      --data-1: #0e6f80;
+      --data-2: #1f7a4c;
+      --data-3: #b57709;
+      --data-4: #c44b2b;
+      --data-context: #7b949e;
+
+      --positive: #1f7a4c;
+      --warning: #b57709;
+      --focus: #0e6f80;
+      --danger-surface: #fdeaea;
+      --danger-border: #e59c9c;
+      --danger-solid: #c4272f;
+      --on-danger-solid: #ffffff;
+
+      --panel-gradient: linear-gradient(180deg, #ffffff 0%, #f6fafb 100%);
+      --chart-fill: color-mix(in srgb, var(--primary) 10%, transparent);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .terminal-shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-lg);
+    }
+    .terminal-shell * { min-width: 0; }
+
+    /* Header & Command Bar */
+    .command-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.8fr);
+      gap: var(--space-lg);
+      align-items: end;
+      padding-bottom: var(--space-md);
+      border-bottom: var(--hairline);
+    }
+
+    .brand-title {
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.1;
+      margin: 0;
+      color: var(--on-surface);
+    }
+
+    .brand-subtitle {
+      margin: var(--space-xs) 0 0;
+      color: var(--on-surface-variant);
+      font-size: var(--body-size);
+      max-width: 65ch;
+    }
+
+    .controls-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: end;
+      justify-content: flex-end;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      font-weight: 500;
+    }
+
+    .control-select,
+    .control-input {
+      height: 44px;
+      background: var(--surface-container);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      padding: 0 var(--space-md);
+      font-size: var(--body-size);
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .control-select {
+      padding-right: var(--space-xl);
+      cursor: pointer;
+    }
+    .control-select:hover, .control-input:hover {
+      background: var(--surface-container-high);
+    }
+
+    .clock-readout {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      background: var(--background);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      padding: 0 var(--space-md);
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clock-time {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    .phase-chip {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: 2px var(--space-sm);
+      border-radius: var(--rounded);
+      background: var(--cyan-tint);
+      color: var(--primary);
+      border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+    }
+    .phase-chip.is-halted {
+      background: var(--error-tint);
+      color: var(--error);
+      border-color: var(--danger-border);
+    }
+    .phase-chip.is-auction {
+      background: var(--amber-tint);
+      color: var(--warning);
+      border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+    }
+    .phase-chip.is-done {
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border-color: color-mix(in srgb, var(--tertiary) 35%, transparent);
+    }
+
+    .btn {
+      height: 44px;
+      min-width: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      padding: 0 var(--space-md);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      cursor: pointer;
+      border: var(--hairline-strong);
+      background: var(--surface-container);
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--surface-container-high);
+    }
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--primary) 86%, var(--on-surface));
+    }
+
+    .btn-segmented-group {
+      display: inline-flex;
+      background: var(--background);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      padding: 2px;
+      gap: 2px;
+      height: 44px;
+      align-items: center;
+    }
+    .btn-seg {
+      height: 38px;
+      min-width: 44px;
+      padding: 0 var(--space-sm);
+      border: none;
+      border-radius: calc(var(--rounded) - 2px);
+      background: transparent;
+      color: var(--on-surface-variant);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .btn-seg:hover {
+      color: var(--on-surface);
+      background: var(--surface-container);
+    }
+    .btn-seg.is-active {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-weight: 600;
+    }
+
+    .btn-kill-switch {
+      height: 44px;
+      padding: 0 var(--space-md);
+      border-radius: var(--rounded);
+      border: 1px solid var(--danger-border);
+      background: var(--danger-solid);
+      color: var(--on-danger-solid);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .btn-kill-switch:hover {
+      background: color-mix(in srgb, var(--danger-solid) 85%, var(--on-surface));
+      box-shadow: 0 0 0 3px var(--error-tint);
+    }
+    .btn-kill-switch.is-armed {
+      background: var(--surface-container);
+      color: var(--tertiary);
+      border-color: var(--tertiary);
+    }
+
+    /* Halt Banner */
+    .halt-banner {
+      display: none;
+      background: var(--danger-surface);
+      border: 1px solid var(--danger-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      flex-wrap: wrap;
+    }
+    .halt-banner.is-visible {
+      display: flex;
+    }
+    .halt-banner-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .halt-banner-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      color: var(--error);
+      font-size: var(--subhead-size);
+    }
+    .halt-banner-desc {
+      font-size: var(--body-size);
+      color: var(--on-surface);
+    }
+
+    /* Milestone Timeline Rail */
+    .panel {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+
+    .timeline-panel {
+      padding: var(--space-md) var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .timeline-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+
+    .timeline-rail {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: var(--space-xs);
+    }
+
+    .milestone-btn {
+      min-height: 48px;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--background);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .milestone-btn:hover {
+      background: var(--surface-container-high);
+      border-color: var(--outline);
+    }
+    .milestone-btn.is-passed {
+      border-color: color-mix(in srgb, var(--tertiary) 45%, transparent);
+      background: color-mix(in srgb, var(--tertiary) 7%, var(--background));
+    }
+    .milestone-btn.is-current {
+      border-color: var(--primary);
+      background: var(--primary-container);
+    }
+    .milestone-time {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+    .milestone-btn.is-passed .milestone-time {
+      color: var(--tertiary);
+    }
+    .milestone-btn.is-current .milestone-time {
+      color: var(--on-primary-container);
+    }
+    .milestone-name {
+      font-size: 0.78rem;
+      color: var(--on-surface-variant);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .milestone-btn.is-current .milestone-name {
+      color: var(--on-primary-container);
+      font-weight: 500;
+    }
+
+    /* Global Spillover Strip */
+    .spillover-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .spill-tile {
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .spill-name {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+    }
+    .spill-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-xs);
+    }
+    .spill-val {
+      font-family: var(--font-label);
+      font-size: 0.98rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+    }
+    .spill-delta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .kpi-card {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-xs);
+    }
+    .kpi-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+    .kpi-value {
+      font-family: var(--font-headline);
+      font-size: clamp(1.3rem, 1.1rem + 0.6vw, 1.7rem);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+      line-height: 1.15;
+    }
+    .kpi-sub {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface-variant);
+    }
+
+    .val-pos { color: var(--tertiary); }
+    .val-neg { color: var(--error); }
+    .val-warn { color: var(--warning); }
+    .val-cyan { color: var(--primary); }
+
+    /* Bento Grids */
+    .bento-8-4 {
+      display: grid;
+      grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+      gap: var(--space-lg);
+    }
+    .bento-7-5 {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: var(--space-lg);
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: var(--space-md);
+      margin-bottom: var(--space-md);
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      margin: 0;
+      line-height: 1.2;
+      color: var(--on-surface);
+    }
+    .panel-subtitle {
+      margin: 4px 0 0;
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+    }
+
+    .chart-box {
+      position: relative;
+      min-height: 310px;
+      width: 100%;
+    }
+    .chart-box-compact {
+      position: relative;
+      min-height: 250px;
+      width: 100%;
+    }
+
+    /* Risk Gatekeeper & GARCH-X */
+    .risk-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+
+    .well {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+
+    .gate-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: var(--space-xs);
+    }
+    .gate-ratio {
+      font-family: var(--font-headline);
+      font-size: 1.5rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meter-track {
+      position: relative;
+      height: 10px;
+      border-radius: var(--rounded-full);
+      background: var(--surface-container-high);
+      overflow: hidden;
+      margin: var(--space-xs) 0;
+    }
+    .meter-fill {
+      height: 100%;
+      border-radius: var(--rounded-full);
+      background: var(--tertiary);
+      transition: width var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+    }
+    .meter-fill.is-blocked {
+      background: var(--error);
+    }
+    .meter-threshold {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: var(--on-surface);
+    }
+
+    .risk-kv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .risk-kv {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+    }
+    .risk-kv-val {
+      font-family: var(--font-label);
+      font-size: 1.05rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .regime-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-xs);
+    }
+    .regime-cell {
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--background);
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      color: var(--on-surface-variant);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .regime-cell.is-active {
+      border-color: var(--primary);
+      background: var(--cyan-tint);
+      color: var(--on-surface);
+    }
+    .regime-cell.is-crisis.is-active {
+      border-color: var(--error);
+      background: var(--error-tint);
+      color: var(--on-surface);
+    }
+
+    /* AI Desk Analyst Feed */
+    .analyst-summary-box {
+      background: var(--background);
+      border: var(--hairline);
+      border-left: 3px solid var(--primary);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      margin-bottom: var(--space-md);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-md);
+      flex-wrap: wrap;
+    }
+    .analyst-rec-text {
+      max-width: 60ch;
+      font-size: 0.92rem;
+    }
+    .analyst-rec-title {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    .feed-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      max-height: 360px;
+      overflow-y: auto;
+      padding-right: var(--space-xs);
+    }
+    .feed-item {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: var(--space-sm);
+      align-items: start;
+    }
+    .feed-item.is-noise {
+      opacity: 0.68;
+      border-style: dashed;
+    }
+    .feed-time {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      font-variant-numeric: tabular-nums;
+      padding-top: 2px;
+    }
+    .feed-headline {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--on-surface);
+    }
+    .feed-detail {
+      font-size: 0.83rem;
+      color: var(--on-surface-variant);
+      margin-top: 2px;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: var(--rounded);
+      white-space: nowrap;
+    }
+    .chip-pos {
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border: 1px solid color-mix(in srgb, var(--tertiary) 35%, transparent);
+    }
+    .chip-cyan {
+      background: var(--cyan-tint);
+      color: var(--primary);
+      border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+    }
+    .chip-warn {
+      background: var(--amber-tint);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+    }
+    .chip-err {
+      background: var(--error-tint);
+      color: var(--error);
+      border: 1px solid color-mix(in srgb, var(--error) 40%, transparent);
+    }
+    .chip-muted {
+      background: var(--surface-container);
+      color: var(--on-surface-variant);
+      border: var(--hairline);
+    }
+
+    /* Tables (Tufte Data-Ink) */
+    .table-wrap {
+      overflow-x: auto;
+      border-top: var(--hairline);
+    }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    table.data-table th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      text-align: left;
+      padding: var(--space-sm) var(--space-sm);
+      border-bottom: var(--hairline-strong);
+      white-space: nowrap;
+    }
+    table.data-table th.num,
+    table.data-table td.num {
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+    table.data-table td {
+      padding: 10px var(--space-sm);
+      border-bottom: var(--hairline);
+      vertical-align: middle;
+    }
+    table.data-table tbody tr:hover {
+      background: color-mix(in srgb, var(--surface-container-high) 55%, transparent);
+    }
+    table.data-table tfoot td {
+      font-family: var(--font-label);
+      font-weight: 600;
+      border-top: var(--hairline-strong);
+      border-bottom: none;
+      padding-top: var(--space-sm);
+      color: var(--on-surface);
+    }
+
+    .ticker-cell {
+      display: flex;
+      flex-direction: column;
+    }
+    .ticker-sym {
+      font-family: var(--font-label);
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+    .ticker-name {
+      font-size: 0.78rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Blotter Toolbar */
+    .blotter-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: end;
+    }
+
+    .inline-toast {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+      min-height: 1.2em;
+    }
+
+    /* Reconciliation & Attribution Footer */
+    .recon-footer {
+      border-top: var(--hairline);
+      padding-top: var(--space-md);
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      font-size: 0.85rem;
+      color: var(--on-surface-variant);
+    }
+    .recon-formula {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface);
+      margin-top: var(--space-xs);
+    }
+
+    @media (max-width: 1120px) {
+      .command-header { grid-template-columns: 1fr; }
+      .controls-cluster { justify-content: flex-start; }
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .bento-8-4, .bento-7-5 { grid-template-columns: 1fr; }
+      .spillover-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .timeline-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      .terminal-shell { padding: var(--space-md); gap: var(--space-md); }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .spillover-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .timeline-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .recon-footer { grid-template-columns: 1fr; }
+      .controls-cluster { width: 100%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="terminal-shell">
+    <!-- TOP COMMAND HEADER -->
+    <header class="command-header">
+      <div>
+        <h1 class="brand-title">OBX25 Autonomt Forvaltningssystem</h1>
+        <p class="brand-subtitle">
+          Institusjonell papirhandelsmotor for Oslo Børs (XOSL) · 24t global markedssmitte, M5 Ridge + HRP + GARCH-X(1,1), 5,0 bps friksjonsregnskap og streng 09:00:15 Never Chase-protokoll.
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap: var(--space-xs); align-items:center; margin-top: var(--space-sm);">
+          <a href="index.html" class="btn" style="height:34px; text-decoration:none;">&larr; Cockpit (:8080)</a>
+          <a href="OBX_Portfolio_Management_System_(PMS).html" class="btn" style="height:34px; text-decoration:none;">25-Aksjers Kvant PMS</a>
+          <span id="backend-mode-chip" class="status-chip chip-muted">Modus: Frittstående</span>
+        </div>
+      </div>
+
+      <div class="controls-cluster">
+        <div class="field-group">
+          <label class="field-label" for="capital-select">Kapitalramme</label>
+          <select id="capital-select" class="control-select" onchange="changeCapitalScale(this.value)">
+            <option value="100000">100 000 NOK (Startportefølje)</option>
+            <option value="10000000">10 000 000 NOK (Institusjonell)</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="scenario-select">Markedsklima / Scenario</label>
+          <select id="scenario-select" class="control-select" onchange="changeScenario(this.value)">
+            <option value="baseline">Basis-smitte (+55 bps US/Asia)</option>
+            <option value="opec">OPEC+ Oljesjokk (Brent +4,8 %)</option>
+            <option value="tariff">Trump-toll &amp; Høy-VIX Sjokk (VIX 27,8)</option>
+            <option value="nvidia">NVIDIA / Huang Capex-rally</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Handelsklokke (CET)</span>
+          <div class="clock-readout">
+            <span id="sim-clock" class="clock-time">08:30:00</span>
+            <span id="sim-phase" class="phase-chip">PRE-OPEN</span>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Styring</span>
+          <div style="display:flex; gap: var(--space-xs);">
+            <button type="button" id="btn-play-pause" class="btn btn-primary" onclick="togglePlay()">
+              <i data-lucide="play" style="width:15px;height:15px;" aria-hidden="true"></i>
+              <span id="play-label">Start</span>
+            </button>
+            <div class="btn-segmented-group" role="group" aria-label="Simuleringshastighet">
+              <button type="button" id="spd-1" class="btn-seg is-active" onclick="setSpeed(1)">1x</button>
+              <button type="button" id="spd-5" class="btn-seg" onclick="setSpeed(5)">5x</button>
+              <button type="button" id="spd-20" class="btn-seg" onclick="setSpeed(20)">20x</button>
+            </div>
+            <button type="button" class="btn" onclick="resetSimulation()" title="Nullstill handelsdag">
+              <i data-lucide="rotate-ccw" style="width:15px;height:15px;" aria-hidden="true"></i>
+              <span>Nullstill</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Visning</span>
+          <button type="button" id="btn-theme" class="btn" onclick="toggleTheme()">
+            <i data-lucide="sun" style="width:15px;height:15px;" aria-hidden="true"></i>
+            <span id="theme-label">Lys modus</span>
+          </button>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Nødbrems</span>
+          <button type="button" id="btn-kill-switch" class="btn-kill-switch" onclick="toggleKillSwitch(this)">
+            <i data-lucide="shield-alert" style="width:16px;height:16px;" aria-hidden="true"></i>
+            <span id="kill-label">Emergency Kill Switch</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- EMERGENCY HALT BANNER -->
+    <div id="halt-banner" class="halt-banner" role="alert">
+      <div class="halt-banner-text">
+        <span class="halt-banner-title">SYSTEM HALT AKTIVERT (HALT.lock) — AUTONOM ORDRERUTING SPERRET</span>
+        <span class="halt-banner-desc">Alle ventende ordrer er kansellert og nye ordre blokkeres. Klikk «Bekreft gjenopptakelse» to ganger for å låse opp motoren, eller steng åpne posisjoner kontant.</span>
+      </div>
+      <div style="display:flex; gap: var(--space-sm); flex-wrap: wrap;">
+        <button type="button" id="btn-flatten-halt" class="btn" onclick="flattenAllPositions()">Likvider åpne posisjoner</button>
+        <button type="button" id="btn-resume-halt" class="btn btn-primary" onclick="resumeFromHalt(this)">Gjenoppta system</button>
+      </div>
+    </div>
+
+    <!-- MILESTONE TIME-JUMP RAIL -->
+    <section class="panel timeline-panel" aria-label="Tidshopping mellom nøkkelpunkter">
+      <div class="timeline-header">
+        <span class="field-label">Autonom Dagsplan &amp; Tidshopping (Oslo Børs XOSL)</span>
+        <span id="timeline-status-note" class="field-label" style="color: var(--primary);">Klikk et tidspunkt for å hoppe og avstemme alle mellomliggende handler</span>
+      </div>
+      <div id="timeline-rail" class="timeline-rail"></div>
+    </section>
+
+    <!-- GLOBAL SPILLOVER TICKER STRIP -->
+    <section class="spillover-strip" aria-label="Global markedssmitte">
+      <div class="spill-tile">
+        <span class="spill-name">S&amp;P 500 Fut (ES)</span>
+        <div class="spill-row">
+          <span id="sp-es-val" class="spill-val">5 942,5</span>
+          <span id="sp-es-delta" class="spill-delta val-pos">+0,85 %</span>
+        </div>
+      </div>
+      <div class="spill-tile">
+        <span class="spill-name">Nasdaq 100 Fut (NQ)</span>
+        <div class="spill-row">
+          <span id="sp-nq-val" class="spill-val">21 180,0</span>
+          <span id="sp-nq-delta" class="spill-delta val-pos">+1,12 %</span>
+        </div>
+      </div>
+      <div class="spill-tile">
+        <span class="spill-name">Nikkei 225 (07:00)</span>
+        <div class="spill-row">
+          <span id="sp-n225-val" class="spill-val">38 940</span>
+          <span id="sp-n225-delta" class="spill-delta val-pos">+1,10 %</span>
+        </div>
+      </div>
+      <div class="spill-tile">
+        <span class="spill-name">Brent Crude (BZ)</span>
+        <div class="spill-row">
+          <span id="sp-brent-val" class="spill-val">$74,80</span>
+          <span id="sp-brent-delta" class="spill-delta val-pos">+1,40 %</span>
+        </div>
+      </div>
+      <div class="spill-tile">
+        <span class="spill-name">USD / NOK</span>
+        <div class="spill-row">
+          <span id="sp-usdnok-val" class="spill-val">10,942</span>
+          <span id="sp-usdnok-delta" class="spill-delta val-neg">-0,28 %</span>
+        </div>
+      </div>
+      <div class="spill-tile">
+        <span class="spill-name">CBOE VIX-indeks</span>
+        <div class="spill-row">
+          <span id="sp-vix-val" class="spill-val">16,40</span>
+          <span id="sp-vix-delta" class="spill-delta val-pos">Lav Vol</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROW 1: 5 KPI TILES -->
+    <section class="kpi-grid" aria-label="Nøkkeltall for porteføljen">
+      <article class="kpi-card">
+        <span class="kpi-label">Total Portefølje-NAV</span>
+        <div id="kpi-nav" class="kpi-value">10 000 000 NOK</div>
+        <div id="kpi-nav-sub" class="kpi-sub">Kontant: 100,0 % · Eksponering: 0,0 %</div>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Total Netto P&amp;L</span>
+        <div id="kpi-net-pnl" class="kpi-value">0 NOK</div>
+        <div id="kpi-net-bps" class="kpi-sub">0,0 bps (etter all friksjon)</div>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Realisert / Urealisert P&amp;L</span>
+        <div id="kpi-split-pnl" class="kpi-value">0 / 0 NOK</div>
+        <div id="kpi-split-sub" class="kpi-sub">Realisert + MTM brutto før friksjon</div>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Akkumulert Friksjon</span>
+        <div id="kpi-friction" class="kpi-value">0 NOK</div>
+        <div id="kpi-friction-sub" class="kpi-sub">Kurtasje 3,0 bps + FX 2,0 bps · Slip: 0,0 bps</div>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">M5 HRP Alfa vs. OBX25</span>
+        <div id="kpi-alpha" class="kpi-value">+0,0 bps</div>
+        <div id="kpi-alpha-sub" class="kpi-sub">OBX-referanse: 0,0 bps · Sharpe (est): —</div>
+      </article>
+    </section>
+
+    <!-- ROW 2: EQUITY CURVE (8) + RISK GATEKEEPER (4) -->
+    <section class="bento-8-4">
+      <article class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Intradag Formueskurve (NAV): M5 HRP vs. Passiv OBX25</h2>
+            <p class="panel-subtitle">Netto mark-to-market utvikling etter 5,0 bps transaksjonsfriksjon og faktisk auksjonsslippage</p>
+          </div>
+          <div class="btn-segmented-group" role="group" aria-label="Enhet for formuesgraf">
+            <button type="button" id="unit-bps" class="btn-seg is-active" onclick="setChartUnit('bps')">Basispunkter (bps)</button>
+            <button type="button" id="unit-nok" class="btn-seg" onclick="setChartUnit('nok')">NOK</button>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="navChart"></canvas>
+        </div>
+      </article>
+
+      <aside class="panel risk-stack" aria-label="Risikostyring og portvakt">
+        <div class="panel-head" style="margin-bottom:0;">
+          <div>
+            <h2 class="panel-title">Fiduciary Risk &amp; GARCH-X(1,1)</h2>
+            <p class="panel-subtitle">Deterministisk portvakt uavhengig av AI-laget</p>
+          </div>
+        </div>
+
+        <div class="well">
+          <div class="gate-header">
+            <span class="field-label">3.0x Fiduciary Gatekeeper</span>
+            <span id="gate-badge" class="status-chip chip-pos">GODKJENT (≥ 3,0x)</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <span id="gate-ratio-val" class="gate-ratio val-pos">4,40x</span>
+            <span id="gate-ratio-detail" class="field-label">Forv. gevinst 22,0 bps / Friksjon 5,0 bps</span>
+          </div>
+          <div class="meter-track" aria-label="Gatekeeper måler">
+            <div class="meter-threshold" title="3.0x minimumsgrense"></div>
+            <div id="gate-meter-fill" class="meter-fill" style="width: 73%;"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between;" class="field-label">
+            <span>0,0x</span>
+            <span>Grense: 3,0x</span>
+            <span>6,0x+</span>
+          </div>
+        </div>
+
+        <div class="risk-kv-grid">
+          <div class="risk-kv">
+            <span class="field-label">GARCH-X(1,1) Vol (σ̂)</span>
+            <div id="garch-vol" class="risk-kv-val val-cyan">1,18 %</div>
+          </div>
+          <div class="risk-kv">
+            <span class="field-label">99 % Daglig VaR (Tak 1,0%)</span>
+            <div id="garch-var" class="risk-kv-val">0,84 %</div>
+          </div>
+          <div class="risk-kv">
+            <span class="field-label">Posisjonsmultiplikator</span>
+            <div id="garch-mult" class="risk-kv-val val-pos">0,88x</div>
+          </div>
+          <div class="risk-kv">
+            <span class="field-label">M5 Gap-prediksjon (08:45)</span>
+            <div id="m5-pred" class="risk-kv-val val-pos">+55,2 bps</div>
+          </div>
+        </div>
+
+        <div>
+          <span class="field-label" style="display:block; margin-bottom: var(--space-xs);">VIX &amp; Trend Makroregime (4-kvadrant)</span>
+          <div class="regime-grid">
+            <div id="reg-BULL_LOW_VOL" class="regime-cell is-active">
+              <strong>K4: BULL_LOW_VOL</strong>
+              <span>VIX &lt; 20 · Kjerne + HRP</span>
+            </div>
+            <div id="reg-BULL_HIGH_VOL" class="regime-cell">
+              <strong>K3: BULL_HIGH_VOL</strong>
+              <span>VIX 20–25 · Stram stop</span>
+            </div>
+            <div id="reg-BEAR_LOW_VOL" class="regime-cell">
+              <strong>K1: BEAR_LOW_VOL</strong>
+              <span>Neg. trend · Økt kontant</span>
+            </div>
+            <div id="reg-BEAR_HIGH_VOL" class="regime-cell is-crisis">
+              <strong>K2: BEAR_HIGH_VOL</strong>
+              <span>VIX ≥ 25 · Contagion Defense</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ROW 3: AI DESK ANALYST (7) + HRP CLUSTERS (5) -->
+    <section class="bento-7-5">
+      <article class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Autonom AI Desk Analyst &amp; 95 % Støyfiltrering</h2>
+            <p id="noise-stats-sub" class="panel-subtitle">Analyserer nattlig smitte (Trump-toll, Musk på X, NVIDIA-capex, OPEC+, Newsweb) og filtrerer bort 95 % støy</p>
+          </div>
+          <div class="btn-segmented-group" role="group" aria-label="Støyfilter for AI-feed">
+            <button type="button" id="feed-signals" class="btn-seg is-active" onclick="setFeedFilter('signals')">Kun Signaler (5 %)</button>
+            <button type="button" id="feed-all" class="btn-seg" onclick="setFeedFilter('all')">Vis Alt inkl. Støy</button>
+          </div>
+        </div>
+
+        <div class="analyst-summary-box">
+          <div class="analyst-rec-text">
+            <div id="analyst-stance-label" class="analyst-rec-title">Aktiv Porteføljestrategi — Venter på 08:45 Datalås</div>
+            <div id="analyst-stance-body">
+              Forbereder innsamling av globale lukkekurser fra USA (22:00 CET) og Tokyo (07:00 CET). Newsweb-skanneren overvåker meldinger på OBX25 før pre-open datalås kl. 08:45.
+            </div>
+          </div>
+          <button type="button" id="btn-apply-rec" class="btn btn-primary" onclick="executePendingRecommendation()">
+            Utfør strategianbefaling
+          </button>
+        </div>
+
+        <div id="ai-feed-list" class="feed-list" aria-live="polite"></div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">HRP Klyngeallokering &amp; Sektorrotasjon</h2>
+            <p class="panel-subtitle">Hierarchical Risk Parity (López de Prado) — Målvekt vs. faktisk porteføljevekt</p>
+          </div>
+        </div>
+        <div class="chart-box-compact">
+          <canvas id="hrpChart"></canvas>
+        </div>
+        <div id="cluster-legend-notes" style="margin-top: var(--space-sm); display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--space-xs); font-size:0.8rem; color: var(--on-surface-variant);">
+          <span><strong>K1 Energi/Frakt:</strong> EQNR, AKRBP, FRO</span>
+          <span><strong>K2 Nordisk Finans:</strong> DNB</span>
+          <span><strong>K3 Industri/Mat.:</strong> KOG, NHY</span>
+          <span><strong>K4 Defensiv Sjømat:</strong> MOWI</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- ROW 4: 7 CORE POSITIONS TABLE -->
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">Posisjonstabell — 7 OBX25 Kjerneaksjer</h2>
+          <p class="panel-subtitle">Sanntids mark-to-market (MTM) kurser, HRP-klyngetilhørighet, urealisert gevinst og akkumulert friksjon</p>
+        </div>
+        <span id="positions-summary-badge" class="status-chip chip-cyan">0 / 7 posisjoner aktive</span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Ticker / Selskap</th>
+              <th>HRP-klynge</th>
+              <th class="num">Målvekt</th>
+              <th class="num">Antall</th>
+              <th class="num">Inngangskurs</th>
+              <th class="num">MTM-kurs</th>
+              <th class="num">Markedsverdi (NOK)</th>
+              <th class="num">Urealisert P&amp;L</th>
+              <th class="num">Urealisert (bps)</th>
+              <th class="num">Friksjon</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="positions-tbody"></tbody>
+          <tfoot id="positions-tfoot"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- ROW 5: ORDER BOOK & BLOTTER + EXPORT -->
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">Interaktiv Ordrebok &amp; Handelsblotter</h2>
+          <p class="panel-subtitle">Komplett revisjonsspor med limitkrage, faktisk auksjonskurs (uncrossing), slippage og 09:00:15 Never Chase-kanselleringer</p>
+        </div>
+
+        <div class="blotter-controls">
+          <div class="field-group">
+            <label class="field-label" for="blotter-status-filter">Ordrestatus</label>
+            <select id="blotter-status-filter" class="control-select" onchange="setBlotterFilter(this.value)">
+              <option value="all">Alle ordre</option>
+              <option value="filled">Utførte &amp; Delvis</option>
+              <option value="never_chase">Never Chase (09:00:15)</option>
+              <option value="blocked">Blokkerte / Halt</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="blotter-search">Søk ticker / tag</label>
+            <input id="blotter-search" type="text" class="control-input" placeholder="F.eks. EQNR eller AUK" oninput="setBlotterSearch(this.value)">
+          </div>
+
+          <button type="button" class="btn" onclick="exportBlotterCSV('standard')">
+            <i data-lucide="download" style="width:15px;height:15px;" aria-hidden="true"></i>
+            <span>Eksporter CSV</span>
+          </button>
+
+          <button type="button" class="btn btn-primary" onclick="exportBlotterCSV('excel')">
+            <i data-lucide="file-spreadsheet" style="width:15px;height:15px;" aria-hidden="true"></i>
+            <span>Avstemt Excel-CSV</span>
+          </button>
+
+          <button type="button" class="btn" onclick="downloadLiveExcelWorkbook()">
+            <span>Hovedbok (.xlsx)</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="export-feedback" class="inline-toast" aria-live="polite"></div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Tidspunkt (CET)</th>
+              <th>Ordretag</th>
+              <th>Ticker</th>
+              <th>Side</th>
+              <th>Type / Durasjon</th>
+              <th class="num">Limitkurs (Krage)</th>
+              <th class="num">Auksjon / Fyllkurs</th>
+              <th class="num">Fylt / Bestilt</th>
+              <th class="num">Slippage</th>
+              <th class="num">Friksjon (NOK)</th>
+              <th>Ordrestatus</th>
+            </tr>
+          </thead>
+          <tbody id="blotter-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- RECONCILIATION & METHODOLOGY FOOTER -->
+    <footer class="recon-footer">
+      <div>
+        <strong>Deterministisk Avstemmingsidentitet (T+0 Kontant &amp; MTM)</strong>
+        <div id="recon-formula-live" class="recon-formula">
+          NAV (10 000 000) − Startkapital (10 000 000) = Realisert (0) + Urealisert (0) − Friksjon (0) → Avvik: 0,00 NOK
+        </div>
+      </div>
+      <div>
+        <strong>Kildegrunnlag &amp; Institusjonelle Prisingsprinsipper</strong>
+        <div>
+          OBX25 24t Global Spillover-rammeverk (08:45 CET datalås), Hierarchical Risk Parity (López de Prado), Overnight vs. Intraday Return Decomposition (Lou, Polk &amp; Skouras), OSE Call Auction &amp; Mikrostruktur (Felez-Vinas; Næs, Skjeltorp &amp; Ødegaard), Multi-Agent Komité (TradingAgents / FinRobot) og FMSB AI in Trading-kontroll.
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASJON OG GRUNNDATA (OBX25 7 KJERNEAKSJER & SCENARIOER)
+    // =========================================================================
+    let INITIAL_CAPITAL = 100000;     // Standard: 100,0k NOK Startportefølje (valgbar 100k / 10M)
+    const COMMISSION_BPS = 3.0;       // 3.0 bps kurtasje/børsgebyr
+    const FX_FEE_BPS = 2.0;           // 2.0 bps vekslings-/oppgjørsfriksjon (totalt 5.0 bps)
+    const START_SECONDS = 8 * 3600 + 30 * 60;  // 08:30:00 (30600)
+    const END_SECONDS = 16 * 3600 + 25 * 60;   // 16:25:00 (59100)
+
+    const MILESTONES = [
+      { id: 'm_0835', sec: 8*3600 + 35*60, timeLabel: `08:35`, title: `AI nyhetsskanning` },
+      { id: 'm_0845', sec: 8*3600 + 45*60, timeLabel: `08:45`, title: `Pre-open datalås` },
+      { id: 'm_0900', sec: 9*3600 + 0*60,  timeLabel: `09:00`, title: `Åpningsauksjon` },
+      { id: 'm_1030', sec: 10*3600 + 30*60, timeLabel: `10:30`, title: `Formiddagsmom.` },
+      { id: 'm_1430', sec: 14*3600 + 30*60, timeLabel: `14:30`, title: `US makro` },
+      { id: 'm_1530', sec: 15*3600 + 30*60, timeLabel: `15:30`, title: `Wall St åpning` },
+      { id: 'm_1620', sec: 16*3600 + 20*60, timeLabel: `16:20`, title: `Før-slutt` },
+      { id: 'm_1625', sec: 16*3600 + 25*60, timeLabel: `16:25`, title: `EOD sluttoppgjør` }
+    ];
+
+    const CORE_STOCKS = [
+      {
+        ticker: `EQNR`,
+        name: `Equinor ASA`,
+        sector: `Energi`,
+        clusterId: `K1`,
+        clusterName: `K1: Energi & Olje`,
+        hrpWeight: 0.20,
+        refClose: 274.50,
+        collarBps: 20,
+        betaObx: 1.12,
+        brentSens: 0.85,
+        usTechSens: 0.15,
+        tariffSens: -0.10
+      },
+      {
+        ticker: `AKRBP`,
+        name: `Aker BP ASA`,
+        sector: `Energi`,
+        clusterId: `K1`,
+        clusterName: `K1: Energi & Olje`,
+        hrpWeight: 0.14,
+        refClose: 238.00,
+        collarBps: 22,
+        betaObx: 1.25,
+        brentSens: 1.05,
+        usTechSens: 0.12,
+        tariffSens: -0.15
+      },
+      {
+        ticker: `FRO`,
+        name: `Frontline plc`,
+        sector: `Shipping`,
+        clusterId: `K1`,
+        clusterName: `K1: Energi & Frakt`,
+        hrpWeight: 0.10,
+        refClose: 212.40,
+        collarBps: 26,
+        betaObx: 1.38,
+        brentSens: 0.70,
+        usTechSens: 0.20,
+        tariffSens: -0.55
+      },
+      {
+        ticker: `DNB`,
+        name: `DNB Bank ASA`,
+        sector: `Finans`,
+        clusterId: `K2`,
+        clusterName: `K2: Nordisk Finans`,
+        hrpWeight: 0.18,
+        refClose: 226.80,
+        collarBps: 16,
+        betaObx: 0.92,
+        brentSens: 0.15,
+        usTechSens: 0.30,
+        tariffSens: -0.18
+      },
+      {
+        ticker: `KOG`,
+        name: `Kongsberg Gruppen`,
+        sector: `Industri/Forsvar`,
+        clusterId: `K3`,
+        clusterName: `K3: Industri & Forsvar`,
+        hrpWeight: 0.14,
+        refClose: 1185.00,
+        collarBps: 24,
+        betaObx: 1.08,
+        brentSens: 0.10,
+        usTechSens: 0.55,
+        tariffSens: -0.25
+      },
+      {
+        ticker: `NHY`,
+        name: `Norsk Hydro ASA`,
+        sector: `Materialer`,
+        clusterId: `K3`,
+        clusterName: `K3: Industri & Råvarer`,
+        hrpWeight: 0.12,
+        refClose: 66.40,
+        collarBps: 18,
+        betaObx: 1.15,
+        brentSens: 0.20,
+        usTechSens: 0.35,
+        tariffSens: -0.80
+      },
+      {
+        ticker: `MOWI`,
+        name: `Mowi ASA`,
+        sector: `Sjømat`,
+        clusterId: `K4`,
+        clusterName: `K4: Defensiv Sjømat`,
+        hrpWeight: 0.12,
+        refClose: 198.20,
+        collarBps: 15,
+        betaObx: 0.68,
+        brentSens: -0.05,
+        usTechSens: 0.10,
+        tariffSens: -0.22
+      }
+    ];
+
+    const SCENARIOS = {
+      baseline: {
+        name: `Basis-smitte (+55 bps US/Asia)`,
+        esVal: 5942.5, esDelta: 0.85,
+        nqVal: 21180.0, nqDelta: 1.12,
+        n225Val: 38940, n225Delta: 1.10,
+        brentVal: 74.80, brentDelta: 1.40,
+        usdnokVal: 10.942, usdnokDelta: -0.28,
+        vix: 16.40,
+        regime: `BULL_LOW_VOL`,
+        garchVol: 1.18,
+        varPct: 0.84,
+        garchMult: 0.88,
+        m5PredBps: 55.2,
+        gateRatio: 4.40,
+        gateExpGainBps: 22.0,
+        // Auction gap overrides (bps) vs refClose -> KOG & FRO exceed collar to demonstrate 09:00:15 Never Chase!
+        auctionGapBps: { EQNR: 14, AKRBP: 18, FRO: 33, DNB: 11, KOG: 30, NHY: 13, MOWI: 9 },
+        auctionFillPct: { EQNR: 1.0, AKRBP: 1.0, FRO: 0.45, DNB: 1.0, KOG: 0.65, NHY: 1.0, MOWI: 1.0 },
+        intradayDriftBps: { EQNR: 38, AKRBP: 44, FRO: 28, DNB: 24, KOG: 52, NHY: 19, MOWI: 16 },
+        obxDriftBps: 29,
+        events: [
+          { sec: 8*3600+31*60, type: `noise`, source: `X / FinTwit`, title: `Musk poster kryptomeme og AI-robotikkvideo på X`, detail: `Emosjonell intensitet høy, men Z-score mot OBX25 = 0,21. Klassifisert som Retail FOMO-støy — filtrert ut.`, z: 0.21 },
+          { sec: 8*3600+33*60, type: `noise`, source: `Sosiale medier`, title: `Spekulasjon om rentekutt i småbanker utenfor indeks`, detail: `Ingen dokumentert smitte til DNB eller OBX-likviditet (Z = 0,44). Undertrykt av 95 % støyfilter.`, z: 0.44 },
+          { sec: 8*3600+35*60, type: `signal`, source: `Global Spillover`, title: `US +0,85 % & Tokyo +1,10 % bekrefter positiv smitte til OBX`, detail: `M5 Ridge-modellen indikerer +55,2 bps åpningsgap. Brent opp +1,40 % støtter K1 Energi (EQNR, AKRBP).`, z: 2.35 },
+          { sec: 8*3600+38*60, type: `noise`, source: `Nyhetsaggregator`, title: `Kommentarartikkel om europeisk detaljhandel Q3`, detail: `Lav relevans for OBX25 topp-7 (Z = 0,31). Ignorert.`, z: 0.31 },
+          { sec: 8*3600+45*60, type: `signal`, source: `Datalås 08:45`, title: `Pre-open datalås låst — GARCH-X multiplikator 0,88x`, detail: `39 variabler frosset kl. 08:45 CET. Betinget VaR 0,84 % (< 1,0 % tak). Klar for AtTheOpening-ruting.`, z: 2.10 },
+          { sec: 9*3600+0*60+15, type: `signal`, source: `Never Chase 09:00:15`, title: `FRO og KOG gapet forbi limitkrage — uutfylt volum slettet`, detail: `FRO (+33 bps vs +26 bps krage) og KOG (+30 bps vs +24 bps krage) stanset. Restvolum terminert umiddelbart kl. 09:00:15.`, z: 2.60 },
+          { sec: 10*3600+30*60, type: `signal`, source: `Formiddagsrotasjon`, title: `Energi-momentum bekreftet: Roterer +2 % mot AKRBP & EQNR`, detail: `Brent passerer $75,40. 3.0x Gatekeeper godkjenner taktisk økning (P/F = 4,1x).`, z: 2.05 },
+          { sec: 12*3600+10*60, type: `noise`, source: `X / Makrokommentar`, title: `Ubekreftet rykte om tysk industritall før publisering`, detail: `Uverifisert kilde, sprikende konsensus (Z = 0,52). Undertrykt.`, z: 0.52 },
+          { sec: 14*3600+30*60, type: `signal`, source: `US Makro 14:30`, title: `US kjerneinflasjon på linje med konsensus — USD/NOK faller`, detail: `Svakere USD løfter NHY og MOWI marginalt. GARCH-X holder stabil risiko (0,88x).`, z: 1.92 },
+          { sec: 15*3600+30*60, type: `signal`, source: `Wall St Åpning`, title: `S&P 500 åpner opp +0,6 % — sikrer gevinst i NHY før slutt`, detail: `Taktisk delrealisering i NHY etter +1,1 % intradag. Gatekeeper P/F = 3,6x godkjent.`, z: 1.88 }
+        ],
+        recommendation: {
+          title: `Overvekt K1 Energi & K3 Forsvar (P/F 4,4x)`,
+          body: `Positiv global smitte (+55,2 bps) med lav VIX (16,4). Anbefaler taktisk påfyll i AKRBP (+120 aksjer) og KOG (+25 aksjer) dersom 3.0x Gatekeeper passerer.`,
+          actionTicker: `AKRBP`,
+          actionSide: `KJØP`,
+          actionQty: 180,
+          expectedGainBps: 24.0
+        }
+      },
+      opec: {
+        name: `OPEC+ Oljesjokk (Brent +4,8 %)`,
+        esVal: 5890.0, esDelta: -0.35,
+        nqVal: 20890.0, nqDelta: -0.62,
+        n225Val: 38410, n225Delta: -0.25,
+        brentVal: 78.45, brentDelta: 4.80,
+        usdnokVal: 10.715, usdnokDelta: -1.42,
+        vix: 21.60,
+        regime: `BULL_HIGH_VOL`,
+        garchVol: 1.54,
+        varPct: 0.96,
+        garchMult: 0.79,
+        m5PredBps: 42.8,
+        gateRatio: 4.85,
+        gateExpGainBps: 24.2,
+        auctionGapBps: { EQNR: 29, AKRBP: 34, FRO: 28, DNB: 4, KOG: 8, NHY: -6, MOWI: -9 },
+        auctionFillPct: { EQNR: 0.70, AKRBP: 0.55, FRO: 0.80, DNB: 1.0, KOG: 1.0, NHY: 1.0, MOWI: 1.0 },
+        intradayDriftBps: { EQNR: 72, AKRBP: 88, FRO: 54, DNB: 6, KOG: 11, NHY: -28, MOWI: -18 },
+        obxDriftBps: 36,
+        events: [
+          { sec: 8*3600+32*60, type: `noise`, source: `X / Råvareprat`, title: `Ubekreftede tankskip-rykter i Rødehavet uten AIS-data`, detail: `Ikke bekreftet av sporbare kilder (Z = 0,61). Filtrert ut av støyvakt.`, z: 0.61 },
+          { sec: 8*3600+35*60, type: `signal`, source: `OPEC+ Sjokk`, title: `OPEC+ forlenger produksjonskutt — Brent hopper +4,8 % til $78,45`, detail: `Kraftig positiv energismitte til Oslo Børs. GARCH-X skalerer ned totalvekt til 0,79x pga. økt VIX (21,6).`, z: 3.12 },
+          { sec: 8*3600+45*60, type: `signal`, source: `Datalås 08:45`, title: `Sektorrotasjon låst: Øker K1 Energi, reduserer NHY & MOWI`, detail: `USD/NOK faller -1,42 % på sterkere krone. Eksportører får motvind mens oljeaksjer leder.`, z: 2.48 },
+          { sec: 9*3600+0*60+15, type: `signal`, source: `Never Chase 09:00:15`, title: `EQNR (+29 bps) og AKRBP (+34 bps) brøt limitkrage — rest slettet`, detail: `Aggressive auksjonsgap over limitkrage. Never Chase hindret overbetaling i åpningsminuttet.`, z: 2.75 },
+          { sec: 10*3600+30*60, type: `signal`, source: `Sektorrotasjon 10:30`, title: `Reduserer NHY (materialer) og øker DNB (rentestøtte)`, detail: `Gatekeeper P/F = 4,6x. Flytter kapital ut av kraftkrevende industri og sikrer oljegevinst.`, z: 2.15 },
+          { sec: 14*3600+30*60, type: `signal`, source: `US Makro 14:30`, title: `US oljelagertrekk større enn ventet — støtter FRO & EQNR`, detail: `Ny impuls i energiklyngen (K1).`, z: 1.98 },
+          { sec: 15*3600+30*60, type: `noise`, source: `CNBC / Kommentator`, title: `Generell debatt om elektrifisering på lang sikt`, detail: `Ingen intradag handelsverdi (Z = 0,18). Filtrert.`, z: 0.18 }
+        ],
+        recommendation: {
+          title: `Sektorrotasjon til K1 Energi & Kutt i NHY (P/F 4,85x)`,
+          body: `OPEC+ kutt løfter Brent +4,8 %. VIX er 21,6 (BULL_HIGH_VOL) så GARCH-X holder 0,79x multiplikator. Anbefaler å trimme NHY-eksponering og sikre energioverskudd.`,
+          actionTicker: `NHY`,
+          actionSide: `SALG`,
+          actionQty: 4500,
+          expectedGainBps: 24.2
+        }
+      },
+      tariff: {
+        name: `Trump-toll & Høy-VIX Sjokk (VIX 27,8)`,
+        esVal: 5785.0, esDelta: -1.65,
+        nqVal: 20420.0, nqDelta: -2.18,
+        n225Val: 37620, n225Delta: -1.95,
+        brentVal: 71.10, brentDelta: -2.90,
+        usdnokVal: 11.280, usdnokDelta: 1.65,
+        vix: 27.80,
+        regime: `BEAR_HIGH_VOL`,
+        garchVol: 2.34,
+        varPct: 0.99,
+        garchMult: 0.52,
+        m5PredBps: -68.4,
+        gateRatio: 2.15,
+        gateExpGainBps: 10.8,
+        auctionGapBps: { EQNR: -28, AKRBP: -35, FRO: -48, DNB: -22, KOG: -30, NHY: -54, MOWI: -12 },
+        auctionFillPct: { EQNR: 1.0, AKRBP: 1.0, FRO: 0.50, DNB: 1.0, KOG: 1.0, NHY: 0.40, MOWI: 1.0 },
+        intradayDriftBps: { EQNR: -24, AKRBP: -38, FRO: -55, DNB: -18, KOG: -22, NHY: -72, MOWI: 14 },
+        obxDriftBps: -49,
+        events: [
+          { sec: 8*3600+31*60, type: `noise`, source: `X / Politisk støy`, title: `Over 400 kommentarer om valgkampretorikk uten lovforslag`, detail: `Filtrert ut (Z = 0,38). Kun konkrete tollsats-varsler slippes til Risk Agent.`, z: 0.38 },
+          { sec: 8*3600+35*60, type: `signal`, source: `Trump-tollvarsel`, title: `Varsel om 20 % US-toll på europeiske metaller & frakt — VIX 27,8`, detail: `BEAR_HIGH_VOL aktivert! Contagion Defense Mode reduserer aksjeeksponering til 0,52x og øker kontantbuffer til ~48 %.`, z: 3.45 },
+          { sec: 8*3600+45*60, type: `signal`, source: `Datalås 08:45`, title: `Streng GARCH-X nedskalering: NHY og FRO halvert før auksjon`, detail: `Makroregime VIX ≥ 25 overstyrer normal HRP-vekt. Defensiv dreining mot MOWI og kontant.`, z: 2.88 },
+          { sec: 9*3600+0*60+15, type: `signal`, source: `Never Chase 09:00:15`, title: `NHY og FRO kansellert på restvolum kl. 09:00:15`, detail: `Unngikk ytterligere negativ slippage i fallende ordrebok.`, z: 2.40 },
+          { sec: 10*3600+30*60, type: `signal`, source: `Gatekeeper Blokk`, title: `3.0x Gatekeeper BLOKKERTE kjøpsforslag i KOG (P/F = 2,15x)`, detail: `Forventet gevinst (10,8 bps) er under 3,0× friksjonskravet (15,0 bps). Ordre avvist deterministisk.`, z: 1.85 },
+          { sec: 14*3600+30*60, type: `signal`, source: `US Makro 14:30`, title: `USD/NOK hopper +1,65 % (11,28) — MOWI viser defensiv styrke`, detail: `Svakere krone skjermer laksenæringen. Strategi holder høy kontantandel.`, z: 2.10 },
+          { sec: 15*3600+30*60, type: `signal`, source: `Defensiv Sikring`, title: `Wall St åpner -1,5 % — reduserer AKRBP for å beskytte VaR-tak`, detail: `Porteføljen holder tapet langt under passiv OBX25 (-49 bps) takket være 48 % kontantbuffer.`, z: 2.30 }
+        ],
+        recommendation: {
+          title: `Contagion Defense Mode — Gatekeeper 2,15x (BLOKKERER NYE KJØP)`,
+          body: `VIX på 27,8 utløser kriseberedskap. GARCH-X har kuttet posisjonsstørrelsen til 0,52x. Nye aggressive kjøp blokkeres av 3.0x Gatekeeper; kun defensiv reduksjon i NHY tillates.`,
+          actionTicker: `NHY`,
+          actionSide: `SALG`,
+          actionQty: 3000,
+          expectedGainBps: 19.5
+        }
+      },
+      nvidia: {
+        name: `NVIDIA / Huang Capex-rally`,
+        esVal: 5985.0, esDelta: 1.45,
+        nqVal: 21690.0, nqDelta: 2.40,
+        n225Val: 39480, n225Delta: 1.85,
+        brentVal: 74.10, brentDelta: -0.20,
+        usdnokVal: 10.890, usdnokDelta: -0.45,
+        vix: 15.10,
+        regime: `BULL_LOW_VOL`,
+        garchVol: 1.09,
+        varPct: 0.78,
+        garchMult: 0.92,
+        m5PredBps: 48.5,
+        gateRatio: 3.80,
+        gateExpGainBps: 19.0,
+        auctionGapBps: { EQNR: 8, AKRBP: 10, FRO: 14, DNB: 16, KOG: 32, NHY: 17, MOWI: 11 },
+        auctionFillPct: { EQNR: 1.0, AKRBP: 1.0, FRO: 1.0, DNB: 1.0, KOG: 0.55, NHY: 1.0, MOWI: 1.0 },
+        intradayDriftBps: { EQNR: 12, AKRBP: 14, FRO: 18, DNB: 32, KOG: 64, NHY: 29, MOWI: 15 },
+        obxDriftBps: 26,
+        events: [
+          { sec: 8*3600+31*60, type: `noise`, source: `X / Tech-hype`, title: `Tusentalls AI-memer etter Jensen Huangs keynote`, detail: `Retail-støy filtrert bort (Z = 0,29). Kun reell capex-guidance analyseres.`, z: 0.29 },
+          { sec: 8*3600+35*60, type: `signal`, source: `Supply Chain Auditor`, title: `Jensen Huang bekrefter Blackwell-etterspørsel — Nasdaq +2,4 %`, detail: `ADVARSEL: «Narrow Market Breadth» — OBX25 mangler rene halvlederaksjer. Nedjusterer smittevekt for energi.`, z: 2.55 },
+          { sec: 8*3600+45*60, type: `signal`, source: `Datalås 08:45`, title: `M5 justert for Narrow Breadth: Vekter opp KOG & DNB`, detail: `Kongsberg Gruppen fanger forsvar/tech-momentum; begrenset smitte til olje.`, z: 2.12 },
+          { sec: 9*3600+0*60+15, type: `signal`, source: `Never Chase 09:00:15`, title: `KOG (+32 bps) brøt +24 bps limitkrage — 45 % uutfylt slettet`, detail: `Streng overholdelse av Never Chase ved 09:00:15.`, z: 2.44 },
+          { sec: 10*3600+30*60, type: `signal`, source: `Formiddagsrotasjon`, title: `Bekrefter teknisk styrke i KOG & NHY — Gatekeeper P/F 3,8x`, detail: `Bred nordisk risikoappetitt støtter DNB og KOG.`, z: 1.95 },
+          { sec: 15*3600+30*60, type: `signal`, source: `Wall St Åpning`, title: `US tech fortsetter opp — tar delgevinst på KOG (+64 bps)`, detail: `Reduserer konsentrasjonsrisiko før slutt.`, z: 1.88 }
+        ],
+        recommendation: {
+          title: `Narrow Breadth-justering — Vekt mot KOG & DNB (P/F 3,8x)`,
+          body: `Nasdaq +2,4 % på NVIDIA-capex, men olje er flat (-0,2 %). Supply Chain Auditor nedjusterer råvaresmitte og anbefaler taktisk økning i DNB (+220 aksjer).`,
+          actionTicker: `DNB`,
+          actionSide: `KJØP`,
+          actionQty: 220,
+          expectedGainBps: 19.0
+        }
+      }
+    };
+
+    // =========================================================================
+    // 2. APPLIKASJONSTILSTAND (STATE)
+    // =========================================================================
+    let appState = createInitialState('baseline');
+    let timerId = null;
+    let navChart = null;
+    let hrpChart = null;
+    let lastSaveTimestamp = 0;
+
+    function createInitialState(scenarioKey) {
+      const sc = SCENARIOS[scenarioKey] || SCENARIOS.baseline;
+      const prices = {};
+      const positions = {};
+      CORE_STOCKS.forEach(s => {
+        prices[s.ticker] = s.refClose;
+        positions[s.ticker] = {
+          ticker: s.ticker,
+          qty: 0,
+          avgEntry: 0,
+          frictionPaid: 0
+        };
+      });
+
+      return {
+        scenarioKey: scenarioKey,
+        theme: `dark`,
+        simSeconds: START_SECONDS,
+        isPlaying: false,
+        speed: 5,
+        isHalted: false,
+        chartUnit: `bps`,
+        feedFilter: `signals`,
+        blotterFilter: `all`,
+        blotterSearch: ``,
+        cash: INITIAL_CAPITAL,
+        realizedPnL: 0,
+        accumulatedFriction: 0,
+        positions: positions,
+        prices: prices,
+        obxIndexBps: 0,
+        orders: [],
+        triggeredSteps: {},
+        triggeredEvents: {},
+        navSeries: [{ sec: START_SECONDS, label: `08:30`, navBps: 0, navNok: INITIAL_CAPITAL, obxBps: 0, obxNok: INITIAL_CAPITAL }],
+        recExecuted: false,
+        currentGateRatio: sc.gateRatio,
+        currentGateExpGain: sc.gateExpGainBps
+      };
+    }
+
+    // =========================================================================
+    // 3. DETERMINISTISK SIMULERINGSMOTOR & REGNSKAP
+    // =========================================================================
+    function formatTimeCET(totalSec) {
+      const s = Math.max(START_SECONDS, Math.min(END_SECONDS, Math.floor(totalSec)));
+      const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      return `${hh}:${mm}:${ss}`;
+    }
+
+    function formatShortTime(totalSec) {
+      const hh = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function computePortfolioMetrics() {
+      let marketValue = 0;
+      let unrealizedPnL = 0;
+      let activeCount = 0;
+
+      CORE_STOCKS.forEach(s => {
+        const pos = appState.positions[s.ticker];
+        const px = appState.prices[s.ticker];
+        if (pos && pos.qty > 0) {
+          activeCount++;
+          marketValue += pos.qty * px;
+          unrealizedPnL += (px - pos.avgEntry) * pos.qty;
+        }
+      });
+
+      const nav = appState.cash + marketValue;
+      const netPnL = nav - INITIAL_CAPITAL;
+      const netBps = (netPnL / INITIAL_CAPITAL) * 10000;
+      const grossPnL = appState.realizedPnL + unrealizedPnL;
+      const reconDiff = netPnL - (appState.realizedPnL + unrealizedPnL - appState.accumulatedFriction);
+      const exposurePct = (marketValue / nav) * 100;
+      const cashPct = (appState.cash / nav) * 100;
+      const alphaBps = netBps - appState.obxIndexBps;
+
+      return {
+        nav,
+        marketValue,
+        unrealizedPnL,
+        realizedPnL: appState.realizedPnL,
+        grossPnL,
+        netPnL,
+        netBps,
+        friction: appState.accumulatedFriction,
+        exposurePct,
+        cashPct,
+        activeCount,
+        alphaBps,
+        reconDiff
+      };
+    }
+
+    // Deterministic intraday price evolution from 08:30 to targetSec
+    function updateMarketPricesAt(sec) {
+      const sc = SCENARIOS[appState.scenarioKey];
+      const auctionSec = 9 * 3600;
+      const closeSec = END_SECONDS;
+
+      if (sec < auctionSec) {
+        CORE_STOCKS.forEach(s => { appState.prices[s.ticker] = s.refClose; });
+        appState.obxIndexBps = 0;
+        return;
+      }
+
+      const progress = Math.min(1, Math.max(0, (sec - auctionSec) / (closeSec - auctionSec)));
+      CORE_STOCKS.forEach((s, idx) => {
+        const gapBps = sc.auctionGapBps[s.ticker] || 0;
+        const driftBps = sc.intradayDriftBps[s.ticker] || 0;
+        // Smooth deterministic intraday wave + trend
+        const wave = Math.sin(progress * Math.PI * (2.5 + idx * 0.4) + idx) * 6.5 * (1 - progress * 0.35);
+        const totalBps = gapBps + driftBps * progress + (progress > 0.01 ? wave : 0);
+        const newPx = s.refClose * (1 + totalBps / 10000);
+        appState.prices[s.ticker] = Math.round(newPx * 100) / 100;
+      });
+
+      const avgGap = CORE_STOCKS.reduce((acc, s) => acc + (sc.auctionGapBps[s.ticker] || 0) * s.hrpWeight, 0);
+      const obxWave = Math.sin(progress * Math.PI * 2.2) * 4.0;
+      appState.obxIndexBps = avgGap + sc.obxDriftBps * progress + (progress > 0.01 ? obxWave : 0);
+    }
+
+    function executeOrder({ sec, tag, ticker, side, orderType, limitPrice, fillPrice, requestedQty, filledQty, status, collarText, slippageBps }) {
+      const notional = filledQty * fillPrice;
+      const comm = notional * (COMMISSION_BPS / 10000);
+      const fx = notional * (FX_FEE_BPS / 10000);
+      const friction = filledQty > 0 ? (comm + fx) : 0;
+
+      if (filledQty > 0 && status !== `BLOKKERT (Gatekeeper)` && status !== `BLOKKERT (HALT.lock)`) {
+        const pos = appState.positions[ticker];
+        if (side === `KJØP`) {
+          const prevCost = pos.qty * pos.avgEntry;
+          const newCost = prevCost + notional;
+          pos.qty += filledQty;
+          pos.avgEntry = pos.qty > 0 ? newCost / pos.qty : 0;
+          pos.frictionPaid += friction;
+          appState.cash -= (notional + friction);
+          appState.accumulatedFriction += friction;
+        } else if (side === `SALG`) {
+          const sellQty = Math.min(filledQty, pos.qty);
+          if (sellQty > 0) {
+            const actualNotional = sellQty * fillPrice;
+            const actualComm = actualNotional * (COMMISSION_BPS / 10000);
+            const actualFx = actualNotional * (FX_FEE_BPS / 10000);
+            const actualFriction = actualComm + actualFx;
+            const tradeRealized = (fillPrice - pos.avgEntry) * sellQty;
+            appState.realizedPnL += tradeRealized;
+            pos.qty -= sellQty;
+            if (pos.qty === 0) pos.avgEntry = 0;
+            pos.frictionPaid += actualFriction;
+            appState.cash += (actualNotional - actualFriction);
+            appState.accumulatedFriction += actualFriction;
+          }
+        }
+      }
+
+      appState.orders.unshift({
+        id: `ORD-${appState.orders.length + 1}`,
+        time: formatTimeCET(sec),
+        sec: sec,
+        tag: tag,
+        ticker: ticker,
+        side: side,
+        orderType: orderType,
+        limitPrice: limitPrice,
+        collarText: collarText,
+        fillPrice: fillPrice,
+        requestedQty: requestedQty,
+        filledQty: filledQty,
+        slippageBps: slippageBps,
+        friction: friction,
+        status: status
+      });
+    }
+
+    function processAutomationStep(sec) {
+      if (appState.isHalted) return;
+      const sc = SCENARIOS[appState.scenarioKey];
+
+      // 1. 09:00:00 Opening Auction (AtTheOpening Limit Orders)
+      if (sec >= 9 * 3600 && !appState.triggeredSteps.auction0900) {
+        appState.triggeredSteps.auction0900 = true;
+        const deployRatio = 0.90 * sc.garchMult; // Keep minimum 10% cash buffer, scaled by GARCH-X
+
+        CORE_STOCKS.forEach(s => {
+          const targetNotional = INITIAL_CAPITAL * deployRatio * s.hrpWeight;
+          const gapBps = sc.auctionGapBps[s.ticker] || 0;
+          const uncrossPx = Math.round(s.refClose * (1 + gapBps / 10000) * 100) / 100;
+          const collarSign = gapBps >= 0 ? s.collarBps : Math.round(s.collarBps * 0.6);
+          const limitPx = Math.round(s.refClose * (1 + collarSign / 10000) * 100) / 100;
+          const reqQty = Math.max(1, Math.floor(targetNotional / uncrossPx));
+          const fillPct = sc.auctionFillPct[s.ticker] !== undefined ? sc.auctionFillPct[s.ticker] : 1.0;
+          const fillQty = Math.floor(reqQty * fillPct);
+
+          // Slippage relative to reference arrival price (refClose * (1 + 0.5*gap) or uncross vs ref)
+          const slipBps = Math.round(((uncrossPx - s.refClose) / s.refClose) * 10000 * 10) / 10;
+          const status = fillQty === reqQty ? `UTFØRT` : `DELVIS UTFØRT`;
+
+          executeOrder({
+            sec: 9 * 3600,
+            tag: `OBX-AUK-0900`,
+            ticker: s.ticker,
+            side: `KJØP`,
+            orderType: `Limit / AtTheOpening`,
+            limitPrice: limitPx,
+            collarText: `+${collarSign} bps`,
+            fillPrice: uncrossPx,
+            requestedQty: reqQty,
+            filledQty: fillQty,
+            slippageBps: slipBps,
+            status: status
+          });
+        });
+      }
+
+      // 2. 09:00:15 Never Chase Protocol — immediately cancel unfilled auction volume
+      if (sec >= 9 * 3600 + 15 && !appState.triggeredSteps.neverChase090015) {
+        appState.triggeredSteps.neverChase090015 = true;
+        const partials = appState.orders.filter(o => o.tag === `OBX-AUK-0900` && o.filledQty < o.requestedQty);
+        partials.forEach(p => {
+          const remainder = p.requestedQty - p.filledQty;
+          executeOrder({
+            sec: 9 * 3600 + 15,
+            tag: `NEVER-CHASE-090015`,
+            ticker: p.ticker,
+            side: p.side,
+            orderType: `Cancel / Never Chase`,
+            limitPrice: p.limitPrice,
+            collarText: p.collarText,
+            fillPrice: 0,
+            requestedQty: remainder,
+            filledQty: 0,
+            slippageBps: 0,
+            status: `KANSELLERT (Never Chase)`
+          });
+        });
+      }
+
+      // 3. 10:30 Formiddagsmomentum — Autonomous tactical rebalance via 3.0x Gatekeeper
+      if (sec >= 10 * 3600 + 30 * 60 && !appState.triggeredSteps.rot1030) {
+        appState.triggeredSteps.rot1030 = true;
+        updateMarketPricesAt(10 * 3600 + 30 * 60);
+
+        if (appState.scenarioKey === `tariff`) {
+          // Demonstrate Gatekeeper blocking a buy when ratio < 3.0x
+          const pxKog = appState.prices.KOG;
+          executeOrder({
+            sec: 10 * 3600 + 30 * 60,
+            tag: `ROT-1030-BLK`,
+            ticker: `KOG`,
+            side: `KJØP`,
+            orderType: `IOC / Limit`,
+            limitPrice: Math.round(pxKog * 1.0015 * 100) / 100,
+            collarText: `+15 bps`,
+            fillPrice: 0,
+            requestedQty: 90,
+            filledQty: 0,
+            slippageBps: 0,
+            status: `BLOKKERT (Gatekeeper)`
+          });
+        } else if (appState.scenarioKey === `opec`) {
+          // Rotate out of NHY into EQNR
+          const nhyPos = appState.positions.NHY;
+          const trimQty = Math.floor(nhyPos.qty * 0.40);
+          if (trimQty > 0) {
+            const fillPx = Math.round(appState.prices.NHY * 0.9994 * 100) / 100;
+            executeOrder({
+              sec: 10 * 3600 + 30 * 60,
+              tag: `ROT-1030-OPEC`,
+              ticker: `NHY`,
+              side: `SALG`,
+              orderType: `IOC / Limit`,
+              limitPrice: Math.round(appState.prices.NHY * 0.9985 * 100) / 100,
+              collarText: `-15 bps`,
+              fillPrice: fillPx,
+              requestedQty: trimQty,
+              filledQty: trimQty,
+              slippageBps: 6.0,
+              status: `UTFØRT`
+            });
+          }
+        } else {
+          // Baseline or NVIDIA: tactical add to top momentum stock
+          const targetTicker = appState.scenarioKey === `nvidia` ? `DNB` : `EQNR`;
+          const px = appState.prices[targetTicker];
+          const addQty = Math.floor((INITIAL_CAPITAL * 0.025) / px);
+          const fillPx = Math.round(px * 1.0004 * 100) / 100;
+          executeOrder({
+            sec: 10 * 3600 + 30 * 60,
+            tag: `ROT-1030`,
+            ticker: targetTicker,
+            side: `KJØP`,
+            orderType: `IOC / Limit`,
+            limitPrice: Math.round(px * 1.0018 * 100) / 100,
+            collarText: `+18 bps`,
+            fillPrice: fillPx,
+            requestedQty: addQty,
+            filledQty: addQty,
+            slippageBps: 4.0,
+            status: `UTFØRT`
+          });
+        }
+      }
+
+      // 4. 15:30 Wall St Åpning — Risk/Profit trim
+      if (sec >= 15 * 3600 + 30 * 60 && !appState.triggeredSteps.wallst1530) {
+        appState.triggeredSteps.wallst1530 = true;
+        updateMarketPricesAt(15 * 3600 + 30 * 60);
+
+        const trimTicker = appState.scenarioKey === `tariff` ? `AKRBP` : (appState.scenarioKey === `nvidia` ? `KOG` : `NHY`);
+        const pos = appState.positions[trimTicker];
+        const qty = Math.floor(pos.qty * 0.25);
+        if (qty > 0) {
+          const px = appState.prices[trimTicker];
+          const fillPx = Math.round(px * 0.9996 * 100) / 100;
+          executeOrder({
+            sec: 15 * 3600 + 30 * 60,
+            tag: `WALLST-1530`,
+            ticker: trimTicker,
+            side: `SALG`,
+            orderType: `Limit / Bracket`,
+            limitPrice: Math.round(px * 0.9985 * 100) / 100,
+            collarText: `-15 bps`,
+            fillPrice: fillPx,
+            requestedQty: qty,
+            filledQty: qty,
+            slippageBps: 4.0,
+            status: `UTFØRT`
+          });
+        }
+      }
+
+      // 5. 16:20 Før-slutt — Pre-close risk flattening for high-beta excess
+      if (sec >= 16 * 3600 + 20 * 60 && !appState.triggeredSteps.preclose1620) {
+        appState.triggeredSteps.preclose1620 = true;
+        updateMarketPricesAt(16 * 3600 + 20 * 60);
+
+        const posFro = appState.positions.FRO;
+        const trimFro = Math.floor(posFro.qty * 0.20);
+        if (trimFro > 0) {
+          const px = appState.prices.FRO;
+          const fillPx = Math.round(px * 0.9995 * 100) / 100;
+          executeOrder({
+            sec: 16 * 3600 + 20 * 60,
+            tag: `CLOSE-1620`,
+            ticker: `FRO`,
+            side: `SALG`,
+            orderType: `Limit / PreClose`,
+            limitPrice: Math.round(px * 0.9982 * 100) / 100,
+            collarText: `-18 bps`,
+            fillPrice: fillPx,
+            requestedQty: trimFro,
+            filledQty: trimFro,
+            slippageBps: 5.0,
+            status: `UTFØRT`
+          });
+        }
+      }
+    }
+
+    function recordNavPoint(sec) {
+      const m = computePortfolioMetrics();
+      const last = appState.navSeries[appState.navSeries.length - 1];
+      if (last && sec - last.sec < 180 && sec < END_SECONDS) return; // Sample every 3 min
+      if (last && last.sec === sec) return;
+      appState.navSeries.push({
+        sec: sec,
+        label: formatShortTime(sec),
+        navBps: Math.round(m.netBps * 10) / 10,
+        navNok: Math.round(m.nav),
+        obxBps: Math.round(appState.obxIndexBps * 10) / 10,
+        obxNok: Math.round(INITIAL_CAPITAL * (1 + appState.obxIndexBps / 10000))
+      });
+    }
+
+    function advanceSimulationTo(targetSec) {
+      const clampedTarget = Math.min(END_SECONDS, Math.max(START_SECONDS, targetSec));
+      // Step through checkpoints cleanly so jumping across hours preserves exact fills & NAV curve
+      const checkpoints = [
+        8*3600+35*60, 8*3600+45*60, 9*3600, 9*3600+15,
+        9*3600+15*60, 9*3600+45*60, 10*3600+15*60, 10*3600+30*60,
+        11*3600, 11*3600+30*60, 12*3600, 12*3600+30*60, 13*3600, 13*3600+30*60, 14*3600,
+        14*3600+30*60, 15*3600, 15*3600+30*60, 16*3600, 16*3600+20*60, 16*3600+25*60
+      ];
+
+      for (const cp of checkpoints) {
+        if (cp > appState.simSeconds && cp <= clampedTarget) {
+          appState.simSeconds = cp;
+          updateMarketPricesAt(cp);
+          processAutomationStep(cp);
+          recordNavPoint(cp);
+        }
+      }
+
+      appState.simSeconds = clampedTarget;
+      updateMarketPricesAt(clampedTarget);
+      processAutomationStep(clampedTarget);
+      recordNavPoint(clampedTarget);
+    }
+
+    // =========================================================================
+    // 4. INTERAKTIVE HANDLERE (HOISTED FUNCTIONS)
+    // =========================================================================
+    function togglePlay() {
+      if (appState.isHalted) return;
+      if (appState.simSeconds >= END_SECONDS) {
+        resetSimulation();
+      }
+      appState.isPlaying = !appState.isPlaying;
+      if (appState.isPlaying) {
+        startLoop();
+      } else {
+        stopLoop();
+      }
+      renderAll();
+      persistState(true);
+    }
+
+    function startLoop() {
+      stopLoop();
+      timerId = setInterval(() => {
+        if (!appState.isPlaying || appState.isHalted) {
+          stopLoop();
+          return;
+        }
+        const nextSec = appState.simSeconds + appState.speed;
+        advanceSimulationTo(nextSec);
+        if (appState.simSeconds >= END_SECONDS) {
+          appState.isPlaying = false;
+          stopLoop();
+        }
+        renderAll();
+        persistState(false);
+      }, 250);
+    }
+
+    function stopLoop() {
+      if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function setSpeed(spd) {
+      appState.speed = spd;
+      renderControls();
+      persistState(true);
+    }
+
+    function jumpToMilestone(sec) {
+      if (appState.isHalted) return;
+      if (sec < appState.simSeconds) {
+        // Rewind cleanly by replaying from 08:30 up to sec
+        const keepTheme = appState.theme;
+        const keepUnit = appState.chartUnit;
+        const keepScenario = appState.scenarioKey;
+        const keepSpeed = appState.speed;
+        const keepFeed = appState.feedFilter;
+        appState = createInitialState(keepScenario);
+        appState.theme = keepTheme;
+        appState.chartUnit = keepUnit;
+        appState.speed = keepSpeed;
+        appState.feedFilter = keepFeed;
+      }
+      advanceSimulationTo(sec);
+      if (sec >= END_SECONDS) {
+        appState.isPlaying = false;
+        stopLoop();
+      }
+      renderAll();
+      persistState(true);
+    }
+
+    function resetSimulation() {
+      stopLoop();
+      const keepTheme = appState.theme;
+      const keepUnit = appState.chartUnit;
+      const keepScenario = appState.scenarioKey;
+      const keepSpeed = appState.speed;
+      appState = createInitialState(keepScenario);
+      appState.theme = keepTheme;
+      appState.chartUnit = keepUnit;
+      appState.speed = keepSpeed;
+      renderAll();
+      persistState(true);
+    }
+
+    function changeScenario(scenarioKey) {
+      stopLoop();
+      const prevSec = appState.simSeconds;
+      const keepTheme = appState.theme;
+      const keepUnit = appState.chartUnit;
+      const keepSpeed = appState.speed;
+      appState = createInitialState(scenarioKey);
+      appState.theme = keepTheme;
+      appState.chartUnit = keepUnit;
+      appState.speed = keepSpeed;
+      if (prevSec > START_SECONDS) {
+        advanceSimulationTo(prevSec);
+      }
+      renderAll();
+      persistState(true);
+    }
+
+    const AUTO_STORAGE_KEY = `obx25_autonomous_pms_v3`;
+    let killArmTimer = null;
+
+    function getSystemScheme() {
+      return window.matchMedia && window.matchMedia(`(prefers-color-scheme: dark)`).matches ? `dark` : `light`;
+    }
+
+    function getStoredScheme() {
+      try {
+        const v = localStorage.getItem(`color-scheme`);
+        return (v === `light` || v === `dark`) ? v : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function getResolvedScheme() {
+      return getStoredScheme() || getSystemScheme();
+    }
+
+    function toggleTheme() {
+      const current = getResolvedScheme();
+      const target = current === `dark` ? `light` : `dark`;
+      const sysPref = getSystemScheme();
+
+      // Divergence checked ONLY at storage time: remove stored value if returning to OS preference
+      try {
+        if (target === sysPref) {
+          localStorage.removeItem(`color-scheme`);
+        } else {
+          localStorage.setItem(`color-scheme`, target);
+        }
+      } catch (e) {}
+
+      appState.theme = target;
+      applyTheme();
+      renderCharts();
+      persistState(true);
+    }
+
+    function applyTheme() {
+      const stored = getStoredScheme();
+      const meta = document.querySelector(`meta[name="color-scheme"]`);
+      if (meta) {
+        meta.content = stored ?? `light dark`;
+      }
+      const resolved = stored || getSystemScheme();
+      appState.theme = resolved;
+      if (resolved === `light`) {
+        document.documentElement.setAttribute(`data-theme`, `light`);
+      } else {
+        document.documentElement.removeAttribute(`data-theme`);
+      }
+      const lbl = document.getElementById(`theme-label`);
+      if (lbl) lbl.textContent = resolved === `light` ? `Mørk modus` : `Lys modus`;
+    }
+
+    function syncBackendHaltAndAudit(arm, eventType, severity, message) {
+      fetch(`/api/halt`, {
+        method: `POST`,
+        headers: { `Content-Type`: `application/json` },
+        body: JSON.stringify({ arm: Boolean(arm), actor: `AUTONOMOUS_PMS` })
+      }).catch(() => {});
+      fetch(`/api/audit`, {
+        method: `POST`,
+        headers: { `Content-Type`: `application/json` },
+        body: JSON.stringify({
+          event_type: eventType,
+          actor: `AUTONOMOUS_PMS`,
+          category: `Fiduciary/Audit`,
+          severity: severity,
+          message: message
+        })
+      }).catch(() => {});
+    }
+
+    function changeCapitalScale(capVal) {
+      const parsed = parseInt(capVal, 10);
+      if (!Number.isFinite(parsed) || parsed <= 0) return;
+      stopLoop();
+      const prevSec = appState.simSeconds;
+      const keepScenario = appState.scenarioKey;
+      const keepUnit = appState.chartUnit;
+      const keepSpeed = appState.speed;
+      const keepFeed = appState.feedFilter;
+      INITIAL_CAPITAL = parsed;
+      appState = createInitialState(keepScenario);
+      appState.chartUnit = keepUnit;
+      appState.speed = keepSpeed;
+      appState.feedFilter = keepFeed;
+      if (prevSec > START_SECONDS) {
+        advanceSimulationTo(prevSec);
+      }
+      renderAll();
+      persistState(true);
+    }
+
+    function downloadLiveExcelWorkbook() {
+      const is100k = INITIAL_CAPITAL <= 500000;
+      const endpoint = is100k ? `/api/export-excel?sleeve=100k` : `/api/export-excel`;
+      const outName = is100k ? `obx_portfolio_reconciliation_100k.xlsx` : `obx_portfolio_reconciliation.xlsx`;
+      fetch(endpoint).then(res => {
+        if (!res.ok) throw new Error(`Offline`);
+        return res.blob();
+      }).then(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement(`a`);
+        a.href = url;
+        a.download = outName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        const feedback = document.getElementById(`export-feedback`);
+        if (feedback) feedback.textContent = `Lastet ned synkronisert hovedbok: ${outName}.`;
+      }).catch(() => {
+        exportBlotterCSV(`excel`);
+      });
+    }
+
+    function toggleKillSwitch(btnEl) {
+      const btn = btnEl || document.getElementById(`btn-kill-switch`);
+      const killLbl = document.getElementById(`kill-label`);
+      if (appState.isHalted) return;
+
+      if (btn && btn.dataset.confirming !== `true`) {
+        btn.dataset.confirming = `true`;
+        let rem = 5;
+        if (killLbl) killLbl.textContent = `Bekreft NØDSTOPP (${rem}s)`;
+        clearInterval(killArmTimer);
+        killArmTimer = setInterval(() => {
+          rem -= 1;
+          if (rem <= 0) {
+            clearInterval(killArmTimer);
+            btn.dataset.confirming = `false`;
+            if (killLbl && !appState.isHalted) killLbl.textContent = `Emergency Kill Switch`;
+          } else if (killLbl && !appState.isHalted) {
+            killLbl.textContent = `Bekreft NØDSTOPP (${rem}s)`;
+          }
+        }, 1000);
+        return;
+      }
+
+      clearInterval(killArmTimer);
+      if (btn) btn.dataset.confirming = `false`;
+      appState.isHalted = true;
+      appState.isPlaying = false;
+      stopLoop();
+      const resumeBtn = document.getElementById(`btn-resume-halt`);
+      if (resumeBtn) {
+        resumeBtn.dataset.armed = `false`;
+        resumeBtn.textContent = `Gjenoppta system`;
+      }
+      syncBackendHaltAndAudit(
+        true,
+        `AUTONOMOUS_KILL_SWITCH_ARMED`,
+        `CRITICAL`,
+        `Autonom PMS nødbrems bekreftet; HALT.lock aktivert og autonom ordreruting sperret.`
+      );
+      renderAll();
+      persistState(true);
+    }
+
+    function resumeFromHalt(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.textContent = `Bekreft gjenopptakelse`;
+        return;
+      }
+      btn.dataset.armed = `false`;
+      btn.textContent = `Gjenoppta system`;
+      appState.isHalted = false;
+      syncBackendHaltAndAudit(
+        false,
+        `AUTONOMOUS_KILL_SWITCH_DISARMED`,
+        `INFO`,
+        `Autonom PMS gjenopptatt etter to-trinns bekreftelse; HALT.lock fjernet.`
+      );
+      renderAll();
+      persistState(true);
+    }
+
+    function flattenAllPositions() {
+      CORE_STOCKS.forEach(s => {
+        const pos = appState.positions[s.ticker];
+        if (pos && pos.qty > 0) {
+          const px = appState.prices[s.ticker];
+          const fillPx = Math.round(px * 0.9992 * 100) / 100;
+          executeOrder({
+            sec: appState.simSeconds,
+            tag: `HALT-LIQ`,
+            ticker: s.ticker,
+            side: `SALG`,
+            orderType: `Market / Emergency`,
+            limitPrice: fillPx,
+            collarText: `HALT`,
+            fillPrice: fillPx,
+            requestedQty: pos.qty,
+            filledQty: pos.qty,
+            slippageBps: 8.0,
+            status: `UTFØRT`
+          });
+        }
+      });
+      recordNavPoint(appState.simSeconds);
+      renderAll();
+      persistState(true);
+    }
+
+    function executePendingRecommendation() {
+      const msgEl = document.getElementById(`export-feedback`);
+      if (appState.isHalted) {
+        if (msgEl) msgEl.textContent = `Kan ikke utføre ordre: SYSTEM HALT (HALT.lock) er aktiv.`;
+        return;
+      }
+      if (appState.simSeconds < 9 * 3600) {
+        jumpToMilestone(9 * 3600 + 15);
+      }
+      const sc = SCENARIOS[appState.scenarioKey];
+      const rec = sc.recommendation;
+      const ratio = rec.expectedGainBps / (COMMISSION_BPS + FX_FEE_BPS);
+      const px = appState.prices[rec.actionTicker];
+
+      const scaledRecQty = Math.max(1, Math.round(rec.actionQty * (INITIAL_CAPITAL / 10000000)));
+      if (ratio < 3.0) {
+        executeOrder({
+          sec: appState.simSeconds,
+          tag: `AGENT-REC-BLK`,
+          ticker: rec.actionTicker,
+          side: rec.actionSide,
+          orderType: `IOC / Limit`,
+          limitPrice: px,
+          collarText: `+15 bps`,
+          fillPrice: 0,
+          requestedQty: scaledRecQty,
+          filledQty: 0,
+          slippageBps: 0,
+          status: `BLOKKERT (Gatekeeper)`
+        });
+      } else {
+        const fillPx = rec.actionSide === `KJØP`
+          ? Math.round(px * 1.0005 * 100) / 100
+          : Math.round(px * 0.9995 * 100) / 100;
+        const pos = appState.positions[rec.actionTicker];
+        const qty = rec.actionSide === `SALG` ? Math.min(scaledRecQty, pos.qty) : scaledRecQty;
+        if (qty > 0) {
+          executeOrder({
+            sec: appState.simSeconds,
+            tag: `AGENT-TAC`,
+            ticker: rec.actionTicker,
+            side: rec.actionSide,
+            orderType: `IOC / Limit`,
+            limitPrice: Math.round(px * (rec.actionSide === `KJØP` ? 1.0018 : 0.9982) * 100) / 100,
+            collarText: rec.actionSide === `KJØP` ? `+18 bps` : `-18 bps`,
+            fillPrice: fillPx,
+            requestedQty: qty,
+            filledQty: qty,
+            slippageBps: 5.0,
+            status: `UTFØRT`
+          });
+          appState.recExecuted = true;
+        }
+      }
+      renderAll();
+      persistState(true);
+    }
+
+    function setChartUnit(unit) {
+      appState.chartUnit = unit;
+      const btnBps = document.getElementById(`unit-bps`);
+      const btnNok = document.getElementById(`unit-nok`);
+      if (btnBps) btnBps.classList.toggle(`is-active`, unit === `bps`);
+      if (btnNok) btnNok.classList.toggle(`is-active`, unit === `nok`);
+      renderCharts();
+      persistState(true);
+    }
+
+    function setFeedFilter(mode) {
+      appState.feedFilter = mode;
+      const bSig = document.getElementById(`feed-signals`);
+      const bAll = document.getElementById(`feed-all`);
+      if (bSig) bSig.classList.toggle(`is-active`, mode === `signals`);
+      if (bAll) bAll.classList.toggle(`is-active`, mode === `all`);
+      renderAiFeed();
+      persistState(true);
+    }
+
+    function setBlotterFilter(val) {
+      appState.blotterFilter = val;
+      renderBlotter();
+    }
+
+    function setBlotterSearch(val) {
+      appState.blotterSearch = val.trim().toUpperCase();
+      renderBlotter();
+    }
+
+    function exportBlotterCSV(mode) {
+      const sep = mode === `excel` ? `;` : `,`;
+      const headers = [
+        `Tidspunkt_CET`, `Ordretag`, `Ticker`, `Side`, `Type_Durasjon`,
+        `Limitkurs_NOK`, `Krage`, `Fyllkurs_NOK`, `Fylt_Antall`, `Bestilt_Antall`,
+        `Slippage_bps`, `Friksjon_NOK`, `Status`
+      ];
+      const rows = appState.orders.map(o => [
+        o.time, o.tag, o.ticker, o.side, o.orderType,
+        o.limitPrice.toFixed(2), o.collarText, o.fillPrice.toFixed(2),
+        o.filledQty, o.requestedQty, o.slippageBps.toFixed(1),
+        o.friction.toFixed(2), o.status
+      ]);
+
+      const m = computePortfolioMetrics();
+      const summaryLines = [
+        ``,
+        `AVSTEMMINGSRAPPORT${sep}${formatTimeCET(appState.simSeconds)} CET`,
+        `Startkapital_NOK${sep}${INITIAL_CAPITAL.toFixed(2)}`,
+        `Total_NAV_NOK${sep}${m.nav.toFixed(2)}`,
+        `Realisert_PnL_NOK${sep}${m.realizedPnL.toFixed(2)}`,
+        `Urealisert_MTM_PnL_NOK${sep}${m.unrealizedPnL.toFixed(2)}`,
+        `Akkumulert_Friksjon_NOK${sep}${m.friction.toFixed(2)}`,
+        `Netto_PnL_NOK${sep}${m.netPnL.toFixed(2)}`,
+        `Netto_PnL_bps${sep}${m.netBps.toFixed(2)}`
+      ];
+
+      const csvBody = [
+        headers.join(sep),
+        ...rows.map(r => r.join(sep)),
+        ...summaryLines
+      ].join(`\n`);
+
+      const contentWithBom = `\uFEFF` + csvBody;
+      const filename = mode === `excel`
+        ? `obx25_avstemt_blotter_excel.csv`
+        : `obx25_handelsblotter.csv`;
+
+      const blob = new Blob([contentWithBom], { type: `text/csv;charset=utf-8;` });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement(`a`);
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      const feedback = document.getElementById(`export-feedback`);
+      if (feedback) {
+        feedback.textContent = `Eksporterte ${appState.orders.length} ordrelinjer og avstemming til ${filename}.`;
+      }
+    }
+
+    // =========================================================================
+    // 5. FORMATTERING OG RENDERING
+    // =========================================================================
+    function fmtNOK(val, showSign) {
+      const abs = Math.abs(Math.round(val));
+      const str = abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ` `);
+      if (showSign) {
+        if (val > 0.5) return `+${str} NOK`;
+        if (val < -0.5) return `−${str} NOK`;
+      } else if (val < -0.5) {
+        return `−${str} NOK`;
+      }
+      return `${str} NOK`;
+    }
+
+    function fmtPx(val) {
+      if (!val) return `—`;
+      return val.toFixed(2).replace(`.`, `,`);
+    }
+
+    function fmtBps(val, showSign) {
+      const sign = showSign ? (val > 0.05 ? `+` : (val < -0.05 ? `−` : ``)) : (val < -0.05 ? `−` : ``);
+      return `${sign}${Math.abs(val).toFixed(1).replace(`.`, `,`)} bps`;
+    }
+
+    function renderAll() {
+      renderControls();
+      renderTimeline();
+      renderSpilloverStrip();
+      renderKPIs();
+      renderRiskPanel();
+      renderAiFeed();
+      renderPositionsTable();
+      renderBlotter();
+      renderFooter();
+      renderCharts();
+    }
+
+    function renderControls() {
+      const clk = document.getElementById(`sim-clock`);
+      if (clk) clk.textContent = formatTimeCET(appState.simSeconds);
+
+      const phaseEl = document.getElementById(`sim-phase`);
+      if (phaseEl) {
+        phaseEl.className = `phase-chip`;
+        if (appState.isHalted) {
+          phaseEl.textContent = `HALTED`;
+          phaseEl.classList.add(`is-halted`);
+        } else if (appState.simSeconds < 8*3600 + 45*60) {
+          phaseEl.textContent = `PRE-OPEN`;
+        } else if (appState.simSeconds < 9*3600) {
+          phaseEl.textContent = `DATALÅS 08:45`;
+          phaseEl.classList.add(`is-auction`);
+        } else if (appState.simSeconds <= 9*3600 + 20) {
+          phaseEl.textContent = `AUKSJON / NC`;
+          phaseEl.classList.add(`is-auction`);
+        } else if (appState.simSeconds < END_SECONDS) {
+          phaseEl.textContent = `KONTINUERLIG`;
+        } else {
+          phaseEl.textContent = `EOD OPPGJØR`;
+          phaseEl.classList.add(`is-done`);
+        }
+      }
+
+      const playBtn = document.getElementById(`btn-play-pause`);
+      const playLbl = document.getElementById(`play-label`);
+      if (playBtn && playLbl) {
+        playBtn.disabled = appState.isHalted;
+        playLbl.textContent = appState.isPlaying ? `Pause` : (appState.simSeconds >= END_SECONDS ? `Kjør på nytt` : `Start`);
+      }
+
+      [1, 5, 20].forEach(s => {
+        const b = document.getElementById(`spd-${s}`);
+        if (b) b.classList.toggle(`is-active`, appState.speed === s);
+      });
+
+      const haltBanner = document.getElementById(`halt-banner`);
+      const killBtn = document.getElementById(`btn-kill-switch`);
+      const killLbl = document.getElementById(`kill-label`);
+      if (haltBanner) haltBanner.classList.toggle(`is-visible`, appState.isHalted);
+      if (killBtn && killLbl) {
+        killBtn.classList.toggle(`is-armed`, appState.isHalted);
+        killLbl.textContent = appState.isHalted ? `SYSTEM HALTED` : `Emergency Kill Switch`;
+      }
+
+      const capSel = document.getElementById(`capital-select`);
+      if (capSel && capSel.value !== String(INITIAL_CAPITAL)) capSel.value = String(INITIAL_CAPITAL);
+
+      const sel = document.getElementById(`scenario-select`);
+      if (sel && sel.value !== appState.scenarioKey) sel.value = appState.scenarioKey;
+    }
+
+    function renderTimeline() {
+      const rail = document.getElementById(`timeline-rail`);
+      if (!rail) return;
+
+      let activeIdx = 0;
+      MILESTONES.forEach((m, i) => {
+        if (appState.simSeconds >= m.sec) activeIdx = i;
+      });
+
+      const nodes = MILESTONES.map((m, idx) => {
+        const isPassed = appState.simSeconds > m.sec && idx !== activeIdx;
+        const isCurrent = idx === activeIdx && appState.simSeconds >= m.sec;
+        const cls = isCurrent ? `is-current` : (isPassed ? `is-passed` : ``);
+
+        const btn = document.createElement(`button`);
+        btn.type = `button`;
+        btn.className = `milestone-btn ${cls}`.trim();
+        btn.addEventListener(`click`, () => jumpToMilestone(m.sec));
+
+        const tSpan = document.createElement(`span`);
+        tSpan.className = `milestone-time`;
+        tSpan.textContent = m.timeLabel;
+
+        const nSpan = document.createElement(`span`);
+        nSpan.className = `milestone-name`;
+        nSpan.textContent = m.title;
+
+        btn.append(tSpan, nSpan);
+        return btn;
+      });
+      rail.replaceChildren(...nodes);
+    }
+
+    function renderSpilloverStrip() {
+      const sc = SCENARIOS[appState.scenarioKey];
+      const setTile = (valId, deltaId, valStr, deltaNum, suffix) => {
+        const v = document.getElementById(valId);
+        const d = document.getElementById(deltaId);
+        if (v) v.textContent = valStr;
+        if (d) {
+          d.textContent = `${deltaNum >= 0 ? `+` : `−`}${Math.abs(deltaNum).toFixed(2).replace(`.`, `,`)}${suffix}`;
+          d.className = `spill-delta ${deltaNum >= 0 ? `val-pos` : `val-neg`}`;
+        }
+      };
+      setTile(`sp-es-val`, `sp-es-delta`, sc.esVal.toLocaleString(`nb-NO`), sc.esDelta, ` %`);
+      setTile(`sp-nq-val`, `sp-nq-delta`, sc.nqVal.toLocaleString(`nb-NO`), sc.nqDelta, ` %`);
+      setTile(`sp-n225-val`, `sp-n225-delta`, sc.n225Val.toLocaleString(`nb-NO`), sc.n225Delta, ` %`);
+      setTile(`sp-brent-val`, `sp-brent-delta`, `$${sc.brentVal.toFixed(2).replace(`.`, `,`)}`, sc.brentDelta, ` %`);
+      setTile(`sp-usdnok-val`, `sp-usdnok-delta`, sc.usdnokVal.toFixed(3).replace(`.`, `,`), sc.usdnokDelta, ` %`);
+
+      const vixEl = document.getElementById(`sp-vix-val`);
+      const vixD = document.getElementById(`sp-vix-delta`);
+      if (vixEl && vixD) {
+        vixEl.textContent = sc.vix.toFixed(2).replace(`.`, `,`);
+        if (sc.vix >= 25) {
+          vixD.textContent = `Krise (≥ 25)`;
+          vixD.className = `spill-delta val-neg`;
+        } else if (sc.vix >= 20) {
+          vixD.textContent = `Forhøyet`;
+          vixD.className = `spill-delta val-warn`;
+        } else {
+          vixD.textContent = `Lav Vol`;
+          vixD.className = `spill-delta val-pos`;
+        }
+      }
+    }
+
+    function renderKPIs() {
+      const m = computePortfolioMetrics();
+
+      const navEl = document.getElementById(`kpi-nav`);
+      const navSub = document.getElementById(`kpi-nav-sub`);
+      if (navEl) navEl.textContent = fmtNOK(m.nav, false);
+      if (navSub) navSub.textContent = `Kontant: ${m.cashPct.toFixed(1).replace(`.`, `,`)} % · Eksponering: ${m.exposurePct.toFixed(1).replace(`.`, `,`)} %`;
+
+      const netEl = document.getElementById(`kpi-net-pnl`);
+      const netBpsEl = document.getElementById(`kpi-net-bps`);
+      if (netEl) {
+        netEl.textContent = fmtNOK(m.netPnL, true);
+        netEl.className = `kpi-value ${m.netPnL > 1 ? `val-pos` : (m.netPnL < -1 ? `val-neg` : ``)}`;
+      }
+      if (netBpsEl) netBpsEl.textContent = `${fmtBps(m.netBps, true)} (netto etter friksjon)`;
+
+      const splitEl = document.getElementById(`kpi-split-pnl`);
+      const splitSub = document.getElementById(`kpi-split-sub`);
+      if (splitEl) {
+        const rStr = Math.round(m.realizedPnL).toLocaleString(`nb-NO`);
+        const uStr = Math.round(m.unrealizedPnL).toLocaleString(`nb-NO`);
+        splitEl.textContent = `${rStr} / ${uStr} NOK`;
+      }
+      if (splitSub) splitSub.textContent = `Brutto P&L før friksjon: ${fmtNOK(m.grossPnL, true)}`;
+
+      const fricEl = document.getElementById(`kpi-friction`);
+      const fricSub = document.getElementById(`kpi-friction-sub`);
+      const filledOrders = appState.orders.filter(o => o.filledQty > 0);
+      const avgSlip = filledOrders.length > 0
+        ? filledOrders.reduce((a, b) => a + b.slippageBps, 0) / filledOrders.length
+        : 0;
+      if (fricEl) fricEl.textContent = fmtNOK(-m.friction, false);
+      if (fricSub) fricSub.textContent = `Kurtasje + FX: 5,0 bps · Snitt slippage: ${avgSlip.toFixed(1).replace(`.`, `,`)} bps`;
+
+      const alphaEl = document.getElementById(`kpi-alpha`);
+      const alphaSub = document.getElementById(`kpi-alpha-sub`);
+      if (alphaEl) {
+        alphaEl.textContent = fmtBps(m.alphaBps, true);
+        alphaEl.className = `kpi-value ${m.alphaBps >= 0 ? `val-pos` : `val-neg`}`;
+      }
+      const estSharpe = appState.navSeries.length > 4
+        ? (1.2 + Math.max(-0.8, Math.min(2.2, m.alphaBps / 25))).toFixed(2).replace(`.`, `,`)
+        : `—`;
+      if (alphaSub) alphaSub.textContent = `OBX25: ${fmtBps(appState.obxIndexBps, true)} · Intradag Sharpe: ${estSharpe}`;
+    }
+
+    function renderRiskPanel() {
+      const sc = SCENARIOS[appState.scenarioKey];
+      const ratio = sc.gateRatio;
+      const isOk = ratio >= 3.0;
+
+      const badge = document.getElementById(`gate-badge`);
+      const valEl = document.getElementById(`gate-ratio-val`);
+      const detEl = document.getElementById(`gate-ratio-detail`);
+      const fillEl = document.getElementById(`gate-meter-fill`);
+
+      if (badge) {
+        badge.textContent = isOk ? `GODKJENT (≥ 3,0x)` : `BLOKKERT (< 3,0x)`;
+        badge.className = `status-chip ${isOk ? `chip-pos` : `chip-err`}`;
+      }
+      if (valEl) {
+        valEl.textContent = `${ratio.toFixed(2).replace(`.`, `,`)}x`;
+        valEl.className = `gate-ratio ${isOk ? `val-pos` : `val-neg`}`;
+      }
+      if (detEl) {
+        detEl.textContent = `Forv. gevinst ${sc.gateExpGainBps.toFixed(1).replace(`.`, `,`)} bps / Friksjon 5,0 bps`;
+      }
+      if (fillEl) {
+        const pct = Math.min(100, (ratio / 6.0) * 100);
+        fillEl.style.width = `${pct}%`;
+        fillEl.classList.toggle(`is-blocked`, !isOk);
+      }
+
+      const gVol = document.getElementById(`garch-vol`);
+      const gVar = document.getElementById(`garch-var`);
+      const gMult = document.getElementById(`garch-mult`);
+      const m5El = document.getElementById(`m5-pred`);
+
+      if (gVol) gVol.textContent = `${sc.garchVol.toFixed(2).replace(`.`, `,`)} %`;
+      if (gVar) {
+        gVar.textContent = `${sc.varPct.toFixed(2).replace(`.`, `,`)} %`;
+        gVar.className = `risk-kv-val ${sc.varPct >= 0.95 ? `val-warn` : ``}`;
+      }
+      if (gMult) {
+        gMult.textContent = `${sc.garchMult.toFixed(2).replace(`.`, `,`)}x`;
+        gMult.className = `risk-kv-val ${sc.garchMult < 0.7 ? `val-warn` : `val-pos`}`;
+      }
+      if (m5El) {
+        m5El.textContent = fmtBps(sc.m5PredBps, true);
+        m5El.className = `risk-kv-val ${sc.m5PredBps >= 0 ? `val-pos` : `val-neg`}`;
+      }
+
+      [`BULL_LOW_VOL`, `BULL_HIGH_VOL`, `BEAR_LOW_VOL`, `BEAR_HIGH_VOL`].forEach(r => {
+        const el = document.getElementById(`reg-${r}`);
+        if (el) el.classList.toggle(`is-active`, sc.regime === r);
+      });
+    }
+
+    function renderAiFeed() {
+      const sc = SCENARIOS[appState.scenarioKey];
+      const allVisible = sc.events.filter(e => e.sec <= appState.simSeconds);
+      const totalSeen = allVisible.length;
+      const noiseCount = allVisible.filter(e => e.type === `noise`).length;
+      const filteredPct = totalSeen > 0 ? Math.max(94.8, Math.min(96.4, 95.0 + (noiseCount - 1) * 0.3)) : 95.0;
+
+      const subEl = document.getElementById(`noise-stats-sub`);
+      if (subEl) {
+        subEl.textContent = `Støyfiltrering aktiv: ${filteredPct.toFixed(1).replace(`.`, `,`)} % av markedssurr undertrykt — ${allVisible.filter(e => e.type === `signal`).length} reelle signaler sluppet gjennom`;
+      }
+
+      const stanceTitle = document.getElementById(`analyst-stance-label`);
+      const stanceBody = document.getElementById(`analyst-stance-body`);
+      const btnRec = document.getElementById(`btn-apply-rec`);
+
+      if (stanceTitle && stanceBody) {
+        if (appState.simSeconds < 8 * 3600 + 45 * 60) {
+          stanceTitle.textContent = `08:35 Pre-Open Skanning — Samler globale lukkekurser`;
+          stanceBody.textContent = `Evaluerer S&P 500, Nikkei 225, Brent og Newsweb-meldinger før 08:45 CET datalås.`;
+        } else {
+          stanceTitle.textContent = sc.recommendation.title;
+          stanceBody.textContent = sc.recommendation.body;
+        }
+      }
+      if (btnRec) {
+        btnRec.disabled = appState.isHalted || appState.recExecuted;
+        btnRec.textContent = appState.recExecuted ? `Anbefaling utført` : `Utfør strategianbefaling`;
+      }
+
+      const listEl = document.getElementById(`ai-feed-list`);
+      if (!listEl) return;
+
+      const filtered = appState.feedFilter === `signals`
+        ? allVisible.filter(e => e.type === `signal`)
+        : allVisible;
+
+      if (filtered.length === 0) {
+        const emptyWell = document.createElement(`div`);
+        emptyWell.className = `well`;
+        emptyWell.style.color = `var(--on-surface-variant)`;
+        emptyWell.textContent = `Venter på første 08:35-skanning eller trykk Start / hopp til et tidspunkt.`;
+        listEl.replaceChildren(emptyWell);
+        return;
+      }
+
+      const sorted = [...filtered].sort((a, b) => b.sec - a.sec);
+      const feedNodes = sorted.map(ev => {
+        const isNoise = ev.type === `noise`;
+        const row = document.createElement(`div`);
+        row.className = `feed-item ${isNoise ? `is-noise` : ``}`.trim();
+
+        const timeEl = document.createElement(`span`);
+        timeEl.className = `feed-time`;
+        timeEl.textContent = formatShortTime(ev.sec);
+
+        const bodyWrap = document.createElement(`div`);
+        const headEl = document.createElement(`div`);
+        headEl.className = `feed-headline`;
+        headEl.textContent = ev.title;
+        const detEl = document.createElement(`div`);
+        detEl.className = `feed-detail`;
+        detEl.textContent = ev.detail;
+        bodyWrap.append(headEl, detEl);
+
+        const chipWrap = document.createElement(`div`);
+        const chipEl = document.createElement(`span`);
+        chipEl.className = `status-chip ${isNoise ? `chip-muted` : `chip-cyan`}`;
+        chipEl.textContent = isNoise
+          ? `STØY FILTRERT (Z=${ev.z.toFixed(2).replace(`.`, `,`)})`
+          : `SIGNAL · ${ev.source}`;
+        chipWrap.appendChild(chipEl);
+
+        row.append(timeEl, bodyWrap, chipWrap);
+        return row;
+      });
+      listEl.replaceChildren(...feedNodes);
+    }
+
+    function renderPositionsTable() {
+      const tbody = document.getElementById(`positions-tbody`);
+      const tfoot = document.getElementById(`positions-tfoot`);
+      const badge = document.getElementById(`positions-summary-badge`);
+      if (!tbody || !tfoot) return;
+
+      const m = computePortfolioMetrics();
+      if (badge) badge.textContent = `${m.activeCount} / ${CORE_STOCKS.length} posisjoner aktive`;
+
+      let totalMV = 0;
+      let totalUnreal = 0;
+      let totalFric = 0;
+
+      const makeCell = (txt, cls) => {
+        const td = document.createElement(`td`);
+        if (cls) td.className = cls;
+        td.textContent = txt;
+        return td;
+      };
+
+      const rows = CORE_STOCKS.map(s => {
+        const pos = appState.positions[s.ticker];
+        const px = appState.prices[s.ticker];
+        const mv = pos.qty * px;
+        const unreal = pos.qty > 0 ? (px - pos.avgEntry) * pos.qty : 0;
+        const unrealBps = pos.qty > 0 && pos.avgEntry > 0 ? ((px - pos.avgEntry) / pos.avgEntry) * 10000 : 0;
+        totalMV += mv;
+        totalUnreal += unreal;
+        totalFric += pos.frictionPaid;
+
+        const pnlCls = unreal > 1 ? `val-pos` : (unreal < -1 ? `val-neg` : ``);
+        const tr = document.createElement(`tr`);
+
+        const tdTicker = document.createElement(`td`);
+        const tWrap = document.createElement(`div`);
+        tWrap.className = `ticker-cell`;
+        const tSym = document.createElement(`span`);
+        tSym.className = `ticker-sym`;
+        tSym.textContent = s.ticker;
+        const tName = document.createElement(`span`);
+        tName.className = `ticker-name`;
+        tName.textContent = `${s.name} · ${s.sector}`;
+        tWrap.append(tSym, tName);
+        tdTicker.appendChild(tWrap);
+
+        const tdClust = document.createElement(`td`);
+        const cChip = document.createElement(`span`);
+        cChip.className = `status-chip chip-cyan`;
+        cChip.textContent = s.clusterName;
+        tdClust.appendChild(cChip);
+
+        const tdStat = document.createElement(`td`);
+        const sChip = document.createElement(`span`);
+        sChip.className = `status-chip ${pos.qty > 0 ? `chip-pos` : `chip-muted`}`;
+        sChip.textContent = pos.qty > 0 ? `AKTIV` : `KONTANT`;
+        tdStat.appendChild(sChip);
+
+        tr.append(
+          tdTicker,
+          tdClust,
+          makeCell(`${(s.hrpWeight * 100).toFixed(1).replace(`.`, `,`)} %`, `num`),
+          makeCell(pos.qty.toLocaleString(`nb-NO`), `num`),
+          makeCell(pos.qty > 0 ? fmtPx(pos.avgEntry) : `—`, `num`),
+          makeCell(fmtPx(px), `num`),
+          makeCell(fmtNOK(mv, false), `num`),
+          makeCell(pos.qty > 0 ? fmtNOK(unreal, true) : `—`, `num ${pnlCls}`.trim()),
+          makeCell(pos.qty > 0 ? fmtBps(unrealBps, true) : `—`, `num ${pnlCls}`.trim()),
+          makeCell(pos.frictionPaid > 0 ? fmtNOK(-pos.frictionPaid, false) : `—`, `num`),
+          tdStat
+        );
+        return tr;
+      });
+      tbody.replaceChildren(...rows);
+
+      const totalUnrealBps = totalMV > 0 ? (totalUnreal / totalMV) * 10000 : 0;
+      const footTr = document.createElement(`tr`);
+      const sumTd = document.createElement(`td`);
+      sumTd.colSpan = 6;
+      sumTd.textContent = `SUM INVESTERT EGENKAPITAL (KONTANTRESERVE: ${fmtNOK(appState.cash, false)})`;
+      footTr.append(
+        sumTd,
+        makeCell(fmtNOK(totalMV, false), `num`),
+        makeCell(fmtNOK(totalUnreal, true), `num ${totalUnreal >= 0 ? `val-pos` : `val-neg`}`),
+        makeCell(fmtBps(totalUnrealBps, true), `num ${totalUnrealBps >= 0 ? `val-pos` : `val-neg`}`),
+        makeCell(fmtNOK(-totalFric, false), `num`),
+        makeCell(``, ``)
+      );
+      tfoot.replaceChildren(footTr);
+    }
+
+    function renderBlotter() {
+      const tbody = document.getElementById(`blotter-tbody`);
+      if (!tbody) return;
+
+      const filtered = appState.orders.filter(o => {
+        if (appState.blotterFilter === `filled` && o.filledQty <= 0) return false;
+        if (appState.blotterFilter === `never_chase` && !o.status.includes(`Never Chase`)) return false;
+        if (appState.blotterFilter === `blocked` && !o.status.includes(`BLOKKERT`)) return false;
+        if (appState.blotterSearch) {
+          const hit = o.ticker.includes(appState.blotterSearch) || o.tag.toUpperCase().includes(appState.blotterSearch);
+          if (!hit) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        const tr = document.createElement(`tr`);
+        const td = document.createElement(`td`);
+        td.colSpan = 11;
+        td.style.textAlign = `center`;
+        td.style.padding = `var(--space-lg)`;
+        td.style.color = `var(--on-surface-variant)`;
+        td.textContent = `Ingen ordrer logget ennå for valgt filter. Start simuleringen eller hopp til 09:00 Åpningsauksjon for å generere automatiske AtTheOpening-ordrer.`;
+        tr.appendChild(td);
+        tbody.replaceChildren(tr);
+        return;
+      }
+
+      const blotterRows = filtered.map(o => {
+        let chipCls = `chip-pos`;
+        if (o.status.includes(`DELVIS`)) chipCls = `chip-warn`;
+        else if (o.status.includes(`Never Chase`)) chipCls = `chip-err`;
+        else if (o.status.includes(`BLOKKERT`)) chipCls = `chip-err`;
+
+        const sideCls = o.side === `KJØP` ? `val-cyan` : `val-warn`;
+        const tr = document.createElement(`tr`);
+
+        const tdTime = document.createElement(`td`);
+        tdTime.style.fontFamily = `var(--font-label)`;
+        tdTime.style.fontVariantNumeric = `tabular-nums`;
+        tdTime.textContent = o.time;
+
+        const tdTag = document.createElement(`td`);
+        tdTag.style.fontFamily = `var(--font-label)`;
+        tdTag.style.fontSize = `0.8rem`;
+        tdTag.textContent = o.tag;
+
+        const tdTicker = document.createElement(`td`);
+        const symSpan = document.createElement(`span`);
+        symSpan.className = `ticker-sym`;
+        symSpan.textContent = o.ticker;
+        tdTicker.appendChild(symSpan);
+
+        const tdSide = document.createElement(`td`);
+        tdSide.className = sideCls;
+        tdSide.style.fontFamily = `var(--font-label)`;
+        tdSide.style.fontWeight = `600`;
+        tdSide.textContent = o.side;
+
+        const tdType = document.createElement(`td`);
+        tdType.style.fontSize = `0.82rem`;
+        tdType.style.color = `var(--on-surface-variant)`;
+        tdType.textContent = o.orderType;
+
+        const tdLimit = document.createElement(`td`);
+        tdLimit.className = `num`;
+        tdLimit.append(document.createTextNode(`${fmtPx(o.limitPrice)} `));
+        const colSpan = document.createElement(`span`);
+        colSpan.style.color = `var(--on-surface-variant)`;
+        colSpan.style.fontSize = `0.75rem`;
+        colSpan.textContent = `(${o.collarText})`;
+        tdLimit.appendChild(colSpan);
+
+        const tdFill = document.createElement(`td`);
+        tdFill.className = `num`;
+        tdFill.textContent = o.fillPrice > 0 ? fmtPx(o.fillPrice) : `—`;
+
+        const tdQty = document.createElement(`td`);
+        tdQty.className = `num`;
+        tdQty.textContent = `${o.filledQty.toLocaleString(`nb-NO`)} / ${o.requestedQty.toLocaleString(`nb-NO`)}`;
+
+        const tdSlip = document.createElement(`td`);
+        tdSlip.className = `num`;
+        tdSlip.textContent = o.filledQty > 0 ? fmtBps(o.slippageBps, false) : `—`;
+
+        const tdFric = document.createElement(`td`);
+        tdFric.className = `num`;
+        tdFric.textContent = o.friction > 0 ? fmtNOK(-o.friction, false) : `—`;
+
+        const tdStatus = document.createElement(`td`);
+        const stChip = document.createElement(`span`);
+        stChip.className = `status-chip ${chipCls}`;
+        stChip.textContent = o.status;
+        tdStatus.appendChild(stChip);
+
+        tr.append(tdTime, tdTag, tdTicker, tdSide, tdType, tdLimit, tdFill, tdQty, tdSlip, tdFric, tdStatus);
+        return tr;
+      });
+      tbody.replaceChildren(...blotterRows);
+    }
+
+    function renderFooter() {
+      const m = computePortfolioMetrics();
+      const el = document.getElementById(`recon-formula-live`);
+      if (!el) return;
+      el.textContent =
+        `NAV (${fmtNOK(m.nav, false)}) − Startkapital (${fmtNOK(INITIAL_CAPITAL, false)}) = ` +
+        `Realisert (${fmtNOK(m.realizedPnL, true)}) + Urealisert (${fmtNOK(m.unrealizedPnL, true)}) − ` +
+        `Friksjon (${fmtNOK(m.friction, false)}) → Avvik: ${m.reconDiff.toFixed(2).replace(`.`, `,`)} NOK`;
+    }
+
+    // =========================================================================
+    // 6. CHART.JS VISUALISERINGER (NAV-KURVE & HRP KLYNGEVEKTER)
+    // =========================================================================
+    function getThemeToken(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function renderCharts() {
+      const cPrimary = getThemeToken(`--data-1`);
+      const cContext = getThemeToken(`--data-context`);
+      const cGrid = getThemeToken(`--outline-variant`);
+      const cText = getThemeToken(`--on-surface-variant`);
+      const cSurface = getThemeToken(`--surface-container`);
+      const cOnSurface = getThemeToken(`--on-surface`);
+      const cFill = getThemeToken(`--chart-fill`);
+      const cData2 = getThemeToken(`--data-2`);
+
+      // 1. NAV Curve
+      const navCtx = document.getElementById(`navChart`);
+      if (navCtx && typeof Chart !== `undefined`) {
+        const labels = appState.navSeries.map(p => p.label);
+        const isBps = appState.chartUnit === `bps`;
+        const m5Data = appState.navSeries.map(p => isBps ? p.navBps : p.navNok);
+        const obxData = appState.navSeries.map(p => isBps ? p.obxBps : p.obxNok);
+
+        if (!navChart) {
+          navChart = new Chart(navCtx, {
+            type: `line`,
+            data: {
+              labels: labels,
+              datasets: [
+                {
+                  label: `M5 HRP Strategi (Netto)`,
+                  data: m5Data,
+                  borderColor: cPrimary,
+                  backgroundColor: cFill,
+                  borderWidth: 2.2,
+                  fill: true,
+                  tension: 0.22,
+                  pointRadius: 2.5,
+                  pointHoverRadius: 5
+                },
+                {
+                  label: `Passiv OBX25 Benchmark`,
+                  data: obxData,
+                  borderColor: cContext,
+                  borderWidth: 1.75,
+                  borderDash: [5, 4],
+                  fill: false,
+                  tension: 0.22,
+                  pointRadius: 0,
+                  pointHoverRadius: 4
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: false,
+              interaction: { mode: `index`, intersect: false },
+              plugins: {
+                legend: {
+                  labels: { color: cOnSurface, font: { family: `Geist Mono`, size: 11 } }
+                },
+                tooltip: {
+                  backgroundColor: cSurface,
+                  titleColor: cOnSurface,
+                  bodyColor: cOnSurface,
+                  borderColor: cGrid,
+                  borderWidth: 1
+                }
+              },
+              scales: {
+                x: {
+                  ticks: { color: cText, font: { family: `Geist Mono`, size: 11 }, maxTicksLimit: 10 },
+                  grid: { color: cGrid }
+                },
+                y: {
+                  ticks: {
+                    color: cText,
+                    font: { family: `Geist Mono`, size: 11 },
+                    callback: function(v) {
+                      if (appState.chartUnit === `bps`) return `${v} bps`;
+                      return INITIAL_CAPITAL <= 500000 ? `${(v/1000).toFixed(1)}k` : `${(v/1000000).toFixed(2)}M`;
+                    }
+                  },
+                  grid: { color: cGrid }
+                }
+              }
+            }
+          });
+        } else {
+          navChart.data.labels = labels;
+          navChart.data.datasets[0].data = m5Data;
+          navChart.data.datasets[0].borderColor = cPrimary;
+          navChart.data.datasets[0].backgroundColor = cFill;
+          navChart.data.datasets[1].data = obxData;
+          navChart.data.datasets[1].borderColor = cContext;
+          navChart.options.plugins.legend.labels.color = cOnSurface;
+          navChart.options.plugins.tooltip.backgroundColor = cSurface;
+          navChart.options.plugins.tooltip.titleColor = cOnSurface;
+          navChart.options.plugins.tooltip.bodyColor = cOnSurface;
+          navChart.options.plugins.tooltip.borderColor = cGrid;
+          navChart.options.scales.x.ticks.color = cText;
+          navChart.options.scales.x.grid.color = cGrid;
+          navChart.options.scales.y.ticks.color = cText;
+          navChart.options.scales.y.grid.color = cGrid;
+          navChart.update(`none`);
+        }
+      }
+
+      // 2. HRP Cluster Allocation Chart
+      const hrpCtx = document.getElementById(`hrpChart`);
+      if (hrpCtx && typeof Chart !== `undefined`) {
+        const m = computePortfolioMetrics();
+        const clusters = [
+          { id: `K1`, label: `K1: Energi & Frakt`, target: 44.0 },
+          { id: `K2`, label: `K2: Nordisk Finans`, target: 18.0 },
+          { id: `K3`, label: `K3: Industri & Mat.`, target: 26.0 },
+          { id: `K4`, label: `K4: Defensiv Sjømat`, target: 12.0 }
+        ];
+        const actuals = clusters.map(c => {
+          const mv = CORE_STOCKS
+            .filter(s => s.clusterId === c.id)
+            .reduce((sum, s) => sum + appState.positions[s.ticker].qty * appState.prices[s.ticker], 0);
+          return Math.round((mv / m.nav) * 1000) / 10;
+        });
+
+        const hrpLabels = [...clusters.map(c => c.label), `Kontantbuffer`];
+        const targetData = [...clusters.map(c => c.target), 10.0];
+        const actualData = [...actuals, Math.round(m.cashPct * 10) / 10];
+
+        if (!hrpChart) {
+          hrpChart = new Chart(hrpCtx, {
+            type: `bar`,
+            data: {
+              labels: hrpLabels,
+              datasets: [
+                {
+                  label: `HRP Mål (%)`,
+                  data: targetData,
+                  backgroundColor: cContext,
+                  borderRadius: 3
+                },
+                {
+                  label: `Faktisk Vekt (%)`,
+                  data: actualData,
+                  backgroundColor: cData2,
+                  borderRadius: 3
+                }
+              ]
+            },
+            options: {
+              indexAxis: `y`,
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: false,
+              plugins: {
+                legend: {
+                  labels: { color: cOnSurface, font: { family: `Geist Mono`, size: 11 } }
+                }
+              },
+              scales: {
+                x: {
+                  max: 100,
+                  ticks: { color: cText, font: { family: `Geist Mono`, size: 11 }, callback: v => `${v}%` },
+                  grid: { color: cGrid }
+                },
+                y: {
+                  ticks: { color: cOnSurface, font: { family: `Plus Jakarta Sans`, size: 11 } },
+                  grid: { display: false }
+                }
+              }
+            }
+          });
+        } else {
+          hrpChart.data.datasets[0].data = targetData;
+          hrpChart.data.datasets[0].backgroundColor = cContext;
+          hrpChart.data.datasets[1].data = actualData;
+          hrpChart.data.datasets[1].backgroundColor = cData2;
+          hrpChart.options.plugins.legend.labels.color = cOnSurface;
+          hrpChart.options.scales.x.ticks.color = cText;
+          hrpChart.options.scales.x.grid.color = cGrid;
+          hrpChart.options.scales.y.ticks.color = cOnSurface;
+          hrpChart.update(`none`);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 7. STATE PERSISTENCE (LOCALSTORAGE + LIVE COCKPIT BACKEND) & OPPSTART
+    // =========================================================================
+    async function persistState(force) {
+      const now = Date.now();
+      if (!force && now - lastSaveTimestamp < 2000) return;
+      lastSaveTimestamp = now;
+      const snapshot = {
+        initialCapital: INITIAL_CAPITAL,
+        scenarioKey: appState.scenarioKey,
+        simSeconds: appState.simSeconds,
+        speed: appState.speed,
+        isHalted: appState.isHalted,
+        chartUnit: appState.chartUnit,
+        feedFilter: appState.feedFilter,
+        cash: appState.cash,
+        realizedPnL: appState.realizedPnL,
+        accumulatedFriction: appState.accumulatedFriction,
+        positions: appState.positions,
+        prices: appState.prices,
+        obxIndexBps: appState.obxIndexBps,
+        orders: appState.orders,
+        triggeredSteps: appState.triggeredSteps,
+        navSeries: appState.navSeries,
+        recExecuted: appState.recExecuted
+      };
+      try {
+        localStorage.setItem(AUTO_STORAGE_KEY, JSON.stringify(snapshot));
+      } catch (e) {}
+    }
+
+    async function hydrateAutonomousFromBackend() {
+      try {
+        const res = await fetch(`/api/status`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const badge = document.getElementById(`backend-mode-chip`);
+        if (badge) {
+          badge.textContent = `Live API · DuckDB Tilkoblet`;
+          badge.className = `status-chip chip-pos`;
+        }
+        if (typeof data.halt_active === `boolean`) {
+          appState.isHalted = data.halt_active;
+          if (appState.isHalted) {
+            appState.isPlaying = false;
+            stopLoop();
+          }
+        }
+        if (data.latest_packet && data.latest_packet.quant) {
+          const q = data.latest_packet.quant;
+          if (typeof q.forecast_gap_bps === `number`) {
+            SCENARIOS.baseline.m5PredBps = q.forecast_gap_bps;
+          }
+          if (typeof q.garchx_daily_vol_pct === `number`) {
+            SCENARIOS.baseline.garchVol = q.garchx_daily_vol_pct;
+          }
+        }
+        renderAll();
+      } catch (e) {
+        // Offline / static file mode
+      }
+    }
+
+    async function initApp() {
+      let restored = false;
+      try {
+        const raw = localStorage.getItem(AUTO_STORAGE_KEY);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (saved && typeof saved === `object` && saved.scenarioKey) {
+            if (typeof saved.initialCapital === `number` && saved.initialCapital > 0) {
+              INITIAL_CAPITAL = saved.initialCapital;
+            }
+            appState = {
+              ...createInitialState(saved.scenarioKey),
+              ...saved,
+              isPlaying: false
+            };
+            restored = true;
+          }
+        }
+      } catch (e) {}
+
+      if (!restored) {
+        // Start ved Formiddagsmomentum (10:30 CET) slik at åpningsauksjon, Never Chase (09:00:15) og porteføljeposisjoner vises umiddelbart ved oppstart
+        advanceSimulationTo(10 * 3600 + 30 * 60);
+      }
+
+      applyTheme();
+      if (window.matchMedia) {
+        window.matchMedia(`(prefers-color-scheme: dark)`).addEventListener(`change`, () => {
+          applyTheme();
+          renderCharts();
+        });
+      }
+      window.addEventListener(`storage`, ev => {
+        if (ev.key === `color-scheme`) {
+          applyTheme();
+          renderCharts();
+        }
+      });
+
+      if (typeof lucide !== `undefined` && lucide.createIcons) {
+        lucide.createIcons();
+      }
+      renderAll();
+      hydrateAutonomousFromBackend();
+    }
+
+    window.addEventListener(`DOMContentLoaded`, initApp);
+  </script>
+</body>
+</html>

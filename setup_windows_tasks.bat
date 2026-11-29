@@ -1,48 +1,32 @@
 @echo off
 setlocal enabledelayedexpansion
 
-:: ==============================================================================
-:: SETUP SCRIPT: Registrerer OBX25 Handelsoppgaver i Windows 11 Task Scheduler
-:: Bruker /rl LIMITED (standard brukerkontekst) slik at Google Drive (G:\) og
-:: brukerens Python-pakker alltid er tilgjengelige uten UAC-isolasjon.
-:: ==============================================================================
+REM ==============================================================================
+REM SETUP SCRIPT: Registers OBX25 Scheduled Tasks in Windows 11 Task Scheduler
+REM Invokes scripts\setup_task_scheduler.ps1 to register both run_daily_pipeline.bat
+REM and run_obx_trader_100k.bat under /rl LIMITED (interactive user context) so
+REM Google Drive (G:\) and user Python packages remain accessible without UAC isolation.
+REM ==============================================================================
 
-echo ==============================================================================
-echo  OBX25 WINDOWS 11 TASK SCHEDULER INSTALLER
-echo ==============================================================================
+set "PROJECT_DIR=%~dp0"
+if "%PROJECT_DIR:~-1%"=="\" set "PROJECT_DIR=%PROJECT_DIR:~0,-1%"
+set "PS_SETUP=%PROJECT_DIR%\scripts\setup_task_scheduler.ps1"
 
-set "BAT_PATH=%~dp0run_daily_pipeline.bat"
-
-if not exist "%BAT_PATH%" (
-    echo [ADVARSEL] Fant ikke run_daily_pipeline.bat paa stien:
-    echo "%BAT_PATH%"
+if not exist "%PS_SETUP%" (
+    echo [ERROR] Missing setup script: "%PS_SETUP%"
     exit /b 1
 )
 
-echo.
-echo [1/2] Oppretter Oppgave 1: OBX25_Morning_PreOpen (Man-Fre kl. 08:35 CET)...
-schtasks /create /tn "OBX25_Morning_PreOpen" /tr "cmd.exe /c \"\"%BAT_PATH%\" morning\"" /sc weekly /d MON,TUE,WED,THU,FRI /st 08:35 /rl LIMITED /f
+powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_SETUP%" -Mode All
+set "EXIT_CODE=!ERRORLEVEL!"
 
-if %ERRORLEVEL% EQU 0 (
-    echo [OK] Morgen-oppgave (08:35 CET) registrert vellykket!
-) else (
-    echo [FEIL] Kunne ikke opprette morgen-oppgaven (kode %ERRORLEVEL%).
-    exit /b %ERRORLEVEL%
+if !EXIT_CODE! NEQ 0 (
+    echo [ERROR] Task Scheduler setup failed with exit code !EXIT_CODE!.
+    exit /b !EXIT_CODE!
 )
 
-echo.
-echo [2/2] Oppretter Oppgave 2: OBX25_Evening_EOD_Reconcile (Man-Fre kl. 16:26 CET)...
-schtasks /create /tn "OBX25_Evening_EOD_Reconcile" /tr "cmd.exe /c \"\"%BAT_PATH%\" eod\"" /sc weekly /d MON,TUE,WED,THU,FRI /st 16:26 /rl LIMITED /f
-
-if %ERRORLEVEL% EQU 0 (
-    echo [OK] Ettermiddags-oppgave (16:26 CET) registrert vellykket!
-) else (
-    echo [FEIL] Kunne ikke opprette ettermiddags-oppgaven (kode %ERRORLEVEL%).
-    exit /b %ERRORLEVEL%
-)
-
-echo.
 echo ==============================================================================
-echo  INSTALLASJON FULLFORT!
+echo  INSTALLATION COMPLETE - ALL 4 OBX25 SCHEDULED TASKS ACTIVE
 echo ==============================================================================
-if "%~1" NEQ "--no-pause" pause
+if /i "%~1" NEQ "--no-pause" pause
+exit /b 0

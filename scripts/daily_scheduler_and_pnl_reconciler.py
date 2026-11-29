@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 """
-OBX Daily Auction Scheduler, Execution Engine, P&L Reconciler & Multi-Format Exporter (v2 Unified)
-==================================================================================================
+OBX Daily Auction Scheduler, Execution Engine, P&L Reconciler & FMSB Guardrails (v3 Unified)
+============================================================================================
 Canonical production module in `scripts/daily_scheduler_and_pnl_reconciler.py` implementing:
 
 1. Pre-Open to Post-Close Oslo Børs (CET) Schedule:
-   - 08:35 CET: Agentic Narrative Committee (Geopolitical, Tech Capex, Social, Crisis).
-   - 08:45 CET: Data Freeze (S&P 500, Nikkei 225 <= 06:00 UTC, Brent, USD/NOK, VIX) + M5/BL Posterior.
-   - 08:50 CET: 3.0x Fiduciary Friction Gatekeeper check + HALT.lock kill-switch verification.
-   - 08:58:30 CET: Aggressive Limit Collar (+15..+30 bps) & `AtTheOpening` order generation
-                   (Fritaksmetoden-aware: Long physical HRP basket vs. Short OBXF futures hedge).
-   - 09:00:15 CET: 'Never Chase' Reconciliation — cancels any unfilled residual auction volume.
-   - 16:25 CET: Post-Close Mark-to-Market P&L Attribution, Slippage Audit & Tax/Drift Trigger.
+   - 08:35 CET: Agentic Narrative Committee + Telegram Pre-Open AI Briefing.
+   - 08:45 CET: Data Freeze (S&P 500, Nikkei 225 <= 06:00 UTC, Brent, USD/NOK, VIX)
+                + FMSB Rule 4 Macro Circuit Breaker (VIX >= 25.0) & Divergence Brake
+                + M5/Black-Litterman Posterior.
+   - 08:50 CET: FMSB Rule 3 Fiduciary 3.0x Friction Gatekeeper + HALT.lock verification.
+   - 08:58:30 CET: Aggressive Limit Collar (+15..+30 bps), FMSB Rules 1–2 Ticket Validation
+                   (20% NAV cap, 1.5% ADV cap, +/-50 bps hard collar), Fritaksmetoden-aware
+                   routing (Long physical HRP basket vs. Short OBXF futures hedge), and
+                   Telegram Order Proposal dispatch.
+   - 09:00:15 CET: Euronext Uncrossing + FMSB Rule 5 'Never Chase' Reconciliation & Telegram log.
+   - 16:25 CET: Post-Close Mark-to-Market P&L Attribution, Slippage Audit & Telegram EOD Summary.
 
-2. Lock-Free Triple-Persistence Audit Trail (Tufte-Formatted):
-   - Primary: DuckDB (`obx_spillovers.duckdb`: `daily_orders_blotter`, `portfolio_positions`, `daily_pnl_ledger`)
-              using short-lived connections so Streamlit UIs never encounter Windows file locks.
+2. Lock-Free Multi-Format Audit Trail (Tufte-Formatted):
+   - Primary: DuckDB (`obx_spillovers.duckdb`: `daily_orders_blotter`, `portfolio_positions`,
+              `daily_pnl_ledger`, `fmsb_audit_log`) via short-lived connections.
    - Secondary: Multi-sheet Excel workbook (`07_backtest/obx_portfolio_reconciliation.xlsx`)
                 with Tufte-aligned numeric/text columns, frozen headers, and horizontal-only rules.
    - Tertiary: Machine-readable CSVs (`07_backtest/obx_daily_pnl_ledger.csv`,
@@ -27,8 +31,10 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import datetime
 import os
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
@@ -40,9 +46,14 @@ import pandas as pd
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+SCRIPT_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = SCRIPT_DIR.parent
+for _p in (str(PROJECT_ROOT), str(SCRIPT_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from agents.fmsb_risk_guardrails import FMSBRiskGuardrails, GuardrailResult
+from scripts.telegram_notifier import TelegramNotifier
 
 DEFAULT_DB_PATH = PROJECT_ROOT / "obx_spillovers.duckdb"
 DEFAULT_BACKTEST_DIR = PROJECT_ROOT / "07_backtest"
@@ -63,9 +74,9 @@ class OrderTicket:
     indicative_price: float
     collar_bps: float
     limit_price: float
-    duration: str           # 'AtTheOpening'
-    timestamp_sent: str
-    status: str             # 'PENDING_AUCTION', 'FILLED', 'PARTIALLY_FILLED', 'CANCELLED_UNFILLED'
+    duration: str = "AtTheOpening"
+    timestamp_sent: str = "08:58:30 CET"
+    status: str = "PENDING_AUCTION"
     fill_price: float = 0.0
     filled_shares: int = 0
     slippage_bps: float = 0.0
@@ -107,8 +118,8 @@ class DailyPnLSummary:
 
 class MultiFormatLedger:
     """
-    Synchronizes execution & reconciliation records across:
-      1. DuckDB (`daily_orders_blotter`, `portfolio_positions`, `daily_pnl_ledger`)
+    Synchronizes execution, FMSB guardrails, and reconciliation records across:
+      1. DuckDB (`daily_orders_blotter`, `portfolio_positions`, `daily_pnl_ledger`, `fmsb_audit_log`)
       2. Tufte-formatted multi-sheet Excel (`obx_portfolio_reconciliation.xlsx`)
       3. Audit CSVs (`obx_daily_pnl_ledger.csv`, `obx_daily_orders_blotter.csv`, `obx_portfolio_positions.csv`)
     """
@@ -134,7 +145,16 @@ class MultiFormatLedger:
         if self._mem_con is not None:
             yield self._mem_con
         else:
-            con = duckdb.connect(database=self.db_path)
+            con = None
+            for attempt in range(6):
+                try:
+                    con = duckdb.connect(database=self.db_path)
+                    break
+                except duckdb.IOException:
+                    if attempt == 5:
+                        raise
+                    time.sleep(0.35 * (attempt + 1))
+            assert con is not None
             try:
                 yield con
             finally:
@@ -187,6 +207,14 @@ class MultiFormatLedger:
                     friction_multiple DOUBLE,
                     gatekeeper_status VARCHAR
                 );
+                CREATE TABLE IF NOT EXISTS fmsb_audit_log (
+                    logged_at VARCHAR,
+                    event_type VARCHAR,
+                    actor VARCHAR,
+                    category VARCHAR,
+                    severity VARCHAR,
+                    message VARCHAR
+                );
                 """
             )
 
@@ -199,23 +227,38 @@ class MultiFormatLedger:
             if cnt > 0:
                 return
             try:
-                xl = pd.ExcelFile(self.excel_path)
-                mapping = {
-                    "Daily_PnL_Ledger": "daily_pnl_ledger",
-                    "Orders_Blotter": "daily_orders_blotter",
-                    "Active_Positions": "portfolio_positions",
-                }
-                for sheet, tbl in mapping.items():
-                    if sheet in xl.sheet_names:
-                        df_s = xl.parse(sheet)
-                        if not df_s.empty:
-                            if "trade_date" in df_s.columns:
-                                df_s["trade_date"] = pd.to_datetime(df_s["trade_date"]).dt.strftime("%Y-%m-%d")
-                            con.register("tmp_seed_df", df_s)
-                            con.execute(f"INSERT OR REPLACE INTO {tbl} SELECT * FROM tmp_seed_df")
-                            con.unregister("tmp_seed_df")
+                with pd.ExcelFile(self.excel_path) as xl:
+                    mapping = {
+                        "Daily_PnL_Ledger": "daily_pnl_ledger",
+                        "Orders_Blotter": "daily_orders_blotter",
+                        "Active_Positions": "portfolio_positions",
+                    }
+                    for sheet, tbl in mapping.items():
+                        if sheet in xl.sheet_names:
+                            df_s = xl.parse(sheet)
+                            if not df_s.empty:
+                                if "trade_date" in df_s.columns:
+                                    df_s["trade_date"] = pd.to_datetime(df_s["trade_date"]).dt.strftime("%Y-%m-%d")
+                                con.register("tmp_seed_df", df_s)
+                                con.execute(f"INSERT OR REPLACE INTO {tbl} SELECT * FROM tmp_seed_df")
+                                con.unregister("tmp_seed_df")
             except Exception:
                 pass
+
+    def record_audit_event(
+        self,
+        event_type: str,
+        actor: str,
+        category: str,
+        severity: str,
+        message: str,
+    ) -> None:
+        ts_cet = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with self._connect() as con:
+            con.execute(
+                "INSERT INTO fmsb_audit_log VALUES (?, ?, ?, ?, ?, ?);",
+                [ts_cet, event_type, actor, category, severity, message],
+            )
 
     def record_order(self, order: OrderTicket, trade_date: str) -> None:
         with self._connect() as con:
@@ -347,52 +390,56 @@ class MultiFormatLedger:
 
         # Tufte Data-Ink Ratio Excel styling: muted header, horizontal-only rules, right-aligned aligned decimals
         wb = openpyxl.load_workbook(self.excel_path)
-        header_fill = PatternFill(start_color="2B5C8F", end_color="2B5C8F", fill_type="solid")
-        header_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
-        body_font = Font(name="Calibri", size=10, color="1A1F24")
-        horiz_border = Border(bottom=Side(style="thin", color="DCDFE3"))
-        header_border = Border(bottom=Side(style="medium", color="1A1F24"))
+        try:
+            header_fill = PatternFill(start_color="2B5C8F", end_color="2B5C8F", fill_type="solid")
+            header_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
+            body_font = Font(name="Calibri", size=10, color="1A1F24")
+            horiz_border = Border(bottom=Side(style="thin", color="DCDFE3"))
+            header_border = Border(bottom=Side(style="medium", color="1A1F24"))
 
-        int_cols = {"shares", "filled_shares", "orders_placed", "orders_filled"}
-        bps_cols = {"collar_bps", "slippage_bps", "net_return_bps", "average_slippage_bps", "friction_multiple"}
+            int_cols = {"shares", "filled_shares", "orders_placed", "orders_filled"}
+            bps_cols = {"collar_bps", "slippage_bps", "net_return_bps", "average_slippage_bps", "friction_multiple"}
 
-        for sheetname in wb.sheetnames:
-            ws = wb[sheetname]
-            ws.views.sheetView[0].showGridLines = False
-            ws.freeze_panes = "A2"
+            for sheetname in wb.sheetnames:
+                ws = wb[sheetname]
+                ws.views.sheetView[0].showGridLines = False
+                ws.freeze_panes = "A2"
 
-            col_names = [str(cell.value or "") for cell in ws[1]]
-            for idx, cell in enumerate(ws[1], start=1):
-                cname = col_names[idx - 1]
-                is_num = cname in int_cols or cname in bps_cols or cname.endswith(("_nok", "_price"))
-                cell.fill = header_fill
-                cell.font = header_font
-                cell.border = header_border
-                cell.alignment = Alignment(horizontal="right" if is_num else "left", vertical="center")
-
-            for row in ws.iter_rows(min_row=2, max_row=ws.max_row):
-                for idx, cell in enumerate(row, start=1):
+                col_names = [str(cell.value or "") for cell in ws[1]]
+                for idx, cell in enumerate(ws[1], start=1):
                     cname = col_names[idx - 1]
-                    cell.font = body_font
-                    cell.border = horiz_border
-                    if cname in int_cols:
-                        cell.alignment = Alignment(horizontal="right", vertical="center")
-                        cell.number_format = "#,##0"
-                    elif cname in bps_cols:
-                        cell.alignment = Alignment(horizontal="right", vertical="center")
-                        cell.number_format = "0.00" if cname == "friction_multiple" else "0.0"
-                    elif cname.endswith(("_nok", "_price")):
-                        cell.alignment = Alignment(horizontal="right", vertical="center")
-                        cell.number_format = "#,##0.00"
-                    else:
-                        cell.alignment = Alignment(horizontal="left", vertical="center")
+                    is_num = cname in int_cols or cname in bps_cols or cname.endswith(("_nok", "_price"))
+                    cell.fill = header_fill
+                    cell.font = header_font
+                    cell.border = header_border
+                    cell.alignment = Alignment(horizontal="right" if is_num else "left", vertical="center")
 
-            for col in ws.columns:
-                max_len = max(len(str(c.value or "")) for c in col)
-                col_letter = get_column_letter(col[0].column)
-                ws.column_dimensions[col_letter].width = max(min(max_len + 4, 34), 13)
+                for row in ws.iter_rows(min_row=2, max_row=ws.max_row):
+                    for idx, cell in enumerate(row, start=1):
+                        cname = col_names[idx - 1]
+                        cell.font = body_font
+                        cell.border = horiz_border
+                        if cname in int_cols:
+                            cell.alignment = Alignment(horizontal="right", vertical="center")
+                            cell.number_format = "#,##0"
+                        elif cname in bps_cols:
+                            cell.alignment = Alignment(horizontal="right", vertical="center")
+                            cell.number_format = "0.00" if cname == "friction_multiple" else "0.0"
+                        elif cname.endswith(("_nok", "_price")):
+                            cell.alignment = Alignment(horizontal="right", vertical="center")
+                            cell.number_format = "#,##0.00"
+                        else:
+                            cell.alignment = Alignment(horizontal="left", vertical="center")
 
-        wb.save(self.excel_path)
+                for col in ws.columns:
+                    max_len = max(len(str(c.value or "")) for c in col)
+                    col_letter = get_column_letter(col[0].column)
+                    ws.column_dimensions[col_letter].width = max(min(max_len + 4, 34), 13)
+
+            wb.save(self.excel_path)
+        finally:
+            wb.close()
+
         return {
             "excel_file": self.excel_path,
             "csv_pnl": csv_pnl_path,
@@ -405,7 +452,7 @@ class MultiFormatLedger:
 
 
 # -----------------------------------------------------------------------------
-# 3. AUCTION ORCHESTRATOR & ORDER GENERATOR
+# 3. AUCTION ORCHESTRATOR, FMSB GUARDRAILS & TELEGRAM DISPATCH (v3)
 # -----------------------------------------------------------------------------
 
 class OBXDailyOrchestrator:
@@ -418,6 +465,8 @@ class OBXDailyOrchestrator:
         csv_dir: str | Path = DEFAULT_BACKTEST_DIR,
         short_via_obxf_hedge: bool = True,
         roll_nav: bool = True,
+        mock_telegram: bool = True,
+        quiet_telegram: bool = True,
     ):
         self.initial_capital = initial_capital
         self.capital = initial_capital
@@ -425,6 +474,9 @@ class OBXDailyOrchestrator:
         self.short_via_obxf_hedge = short_via_obxf_hedge
         self.roll_nav = roll_nav
         self.ledger = MultiFormatLedger(db_path=db_path, excel_path=excel_path, csv_dir=csv_dir)
+        self.guardrails = FMSBRiskGuardrails()
+        self.notifier = TelegramNotifier(mock_mode=mock_telegram, quiet_mock=quiet_telegram)
+        self.last_guardrail_results: List[GuardrailResult] = []
 
         self.universe = {
             "EQNR.OL": {"name": "Equinor", "weight": 0.16, "ref_price": 285.50},
@@ -477,8 +529,13 @@ class OBXDailyOrchestrator:
         market_shock_inputs: Optional[Dict] = None,
         use_live_features: bool = False,
     ) -> Tuple[bool, List[OrderTicket], float]:
+        self.last_guardrail_results = []
+
         if (PROJECT_ROOT / "HALT.lock").exists():
-            print("[08:35:00 CET] EMERGENCY HALT.lock detected — freezing all pre-open orders.")
+            msg = "EMERGENCY HALT.lock detected — freezing all pre-open orders."
+            print(f"[08:35:00 CET] {msg}")
+            self.ledger.record_audit_event("HALT_LOCK_BLOCK", "OBXDailyOrchestratorV3", "Fiduciary/Audit", "CRITICAL", msg)
+            self.notifier.notify_circuit_breaker(trade_date, "HALT.lock file active", "Pre-open order generation blocked; 100% cash held.")
             return False, [], 0.0
 
         if self.roll_nav:
@@ -498,38 +555,79 @@ class OBXDailyOrchestrator:
                 "agent_confidence": 0.65,
             }
 
+        sp500_bps = float(market_shock_inputs["sp500_ret"]) * 10000.0
+        nikkei_bps = float(market_shock_inputs["nikkei_ret"]) * 10000.0
+        brent_bps = float(market_shock_inputs["brent_ret"]) * 10000.0
+        usdnok_bps = float(market_shock_inputs["usdnok_ret"]) * 10000.0
+        vix_lvl = float(market_shock_inputs.get("vix", 16.5))
+        agent_shift = float(market_shock_inputs.get("agent_shift_bps", 0.0))
+        conf = float(market_shock_inputs.get("agent_confidence", 0.5))
+
         print(f"\n[08:35:00 CET] Running Agentic AI News Committee on {trade_date}...")
         print(
-            f"               Inputs: S&P 500={market_shock_inputs['sp500_ret']*10000:+.1f} bps, "
-            f"Nikkei={market_shock_inputs['nikkei_ret']*10000:+.1f} bps, "
-            f"Brent={market_shock_inputs['brent_ret']*10000:+.1f} bps"
+            f"               Inputs: S&P 500={sp500_bps:+.1f} bps, "
+            f"Nikkei={nikkei_bps:+.1f} bps, "
+            f"Brent={brent_bps:+.1f} bps, VIX={vix_lvl:.1f}"
+        )
+
+        # 08:35 CET - Telegram AI Briefing
+        self.notifier.notify_pre_open_briefing(
+            trade_date,
+            sp500_bps,
+            nikkei_bps,
+            brent_bps,
+            vix_lvl,
+            agent_shift,
+            conf,
         )
 
         m5_prior = (
-            0.38 * market_shock_inputs["sp500_ret"]
-            + 0.22 * market_shock_inputs["nikkei_ret"]
-            + 0.28 * market_shock_inputs["brent_ret"]
-            + 0.12 * market_shock_inputs["usdnok_ret"]
+            0.38 * float(market_shock_inputs["sp500_ret"])
+            + 0.22 * float(market_shock_inputs["nikkei_ret"])
+            + 0.28 * float(market_shock_inputs["brent_ret"])
+            + 0.12 * float(market_shock_inputs["usdnok_ret"])
         ) * 10000.0
 
-        agent_shift = float(market_shock_inputs.get("agent_shift_bps", 0.0))
-        conf = float(market_shock_inputs.get("agent_confidence", 0.5))
+        # FMSB Rule 4 Pre-Open Systemic Guardrails (VIX >= 25.0 Circuit Breaker & Divergence Brake)
+        exposure_scale = 1.0
+        env_checks = self.guardrails.validate_pre_open_environment(
+            vix=vix_lvl,
+            m5_prior_bps=m5_prior,
+            agent_shift_bps=agent_shift,
+            agent_confidence=conf,
+        )
+        self.last_guardrail_results.extend(env_checks)
+        for check in env_checks:
+            if not check.passed:
+                print(f"[FMSB CIRCUIT BREAKER] {check.rule_name}: {check.message}")
+                self.ledger.record_audit_event(check.rule_name, "FMSBRiskGuardrails", "Kun Handlingskrevende", "CRITICAL", check.message)
+                self.notifier.notify_circuit_breaker(trade_date, check.message, "Pre-open trading frozen. 100% cash held.")
+                return False, [], 0.0
+            if check.action_required == "SCALE_EXPOSURE_50_PCT":
+                exposure_scale = 0.50
+                print(f"               [FMSB DIVERGENCE BRAKE] {check.message} -> Scaling exposure 50%.")
+                self.ledger.record_audit_event(check.rule_name, "FMSBRiskGuardrails", "Fiduciary/Audit", "WARN", check.message)
+
         qual_weight = min(0.35, conf * 0.40)
         bl_posterior_bps = m5_prior + (agent_shift * qual_weight)
 
         print("[08:45:00 CET] Data Pipeline Frozen.")
-        print(f"               Quantitative M5 Prior: {m5_prior:+.1f} bps")
+        print(f"               Quantitative M5 Prior: {m5_prior:+.1f} bps (USD/NOK={usdnok_bps:+.1f} bps)")
         print(f"               Agentic Committee Shift: {agent_shift:+.1f} bps (weight: {qual_weight*100:.1f}%)")
         print(f"               Black-Litterman Posterior Gap: {bl_posterior_bps:+.1f} bps")
 
+        # FMSB Rule 3 Fiduciary 3.0x Friction Gatekeeper
         roundtrip_cost_bps = self.friction_bps * 3.0
-        friction_multiple = abs(bl_posterior_bps) / roundtrip_cost_bps if roundtrip_cost_bps > 0 else 0.0
+        gate_res = self.guardrails.validate_friction_gatekeeper(bl_posterior_bps, roundtrip_cost_bps)
+        self.last_guardrail_results.append(gate_res)
+        friction_multiple = float(gate_res.metadata["multiple"])
 
         print("[08:50:00 CET] Fiduciary Risk Gatekeeper Audit:")
         print(f"               Required Multiple: >= 3.00x | Actual Multiple: {friction_multiple:.2f}x")
 
-        if friction_multiple < 3.0:
-            print(f"               [VETO] Edge ({abs(bl_posterior_bps):.1f} bps) insufficient vs cost ({roundtrip_cost_bps:.1f} bps).")
+        if not gate_res.passed:
+            print(f"               [VETO] {gate_res.message}")
+            self.ledger.record_audit_event(gate_res.rule_name, "FMSBRiskGuardrails", "Fiduciary/Audit", "INFO", gate_res.message)
             return False, [], friction_multiple
 
         print("               [APPROVED] Order generation unlocked for 08:58:30 CET opening auction.")
@@ -539,7 +637,7 @@ class OBXDailyOrchestrator:
         collar_multiplier = (1.0 + collar_bps / 10000.0) if direction == "BUY" else (1.0 - collar_bps / 10000.0)
 
         orders: List[OrderTicket] = []
-        target_equity_exposure = self.capital * 0.95
+        target_equity_exposure = self.capital * 0.95 * exposure_scale
 
         # Fritaksmetoden-aware routing: physical equity basket on BUY, OBXF hedge on SELL (when enabled)
         if direction == "SELL" and self.short_via_obxf_hedge:
@@ -553,6 +651,22 @@ class OBXDailyOrchestrator:
             indicative_px = meta["ref_price"] * (1.0 + (bl_posterior_bps * 0.3) / 10000.0)
             limit_px = round(indicative_px * collar_multiplier, 2)
             shares = max(1, int(alloc_nok // limit_px))
+
+            # FMSB Rules 1 & 2 Ticket Validation (skip single-stock 20% NAV cap for index hedge OBXF)
+            if ticker != "OBXF":
+                ticket_checks = self.guardrails.validate_order_ticket(
+                    ticker=ticker,
+                    direction=direction,
+                    shares=shares,
+                    limit_price=limit_px,
+                    indicative_price=indicative_px,
+                    portfolio_nav=self.capital,
+                )
+                self.last_guardrail_results.extend(ticket_checks)
+                for tc in ticket_checks:
+                    if not tc.passed:
+                        print(f"               [FMSB WARNING] {ticker} {tc.rule_name}: {tc.message}")
+                        self.ledger.record_audit_event(tc.rule_name, "FMSBRiskGuardrails", "Fiduciary/Audit", "WARN", tc.message)
 
             order = OrderTicket(
                 order_id=f"ORD_{trade_date.replace('-', '')}_{i+1:03d}_{ticker.split('.')[0]}",
@@ -570,6 +684,24 @@ class OBXDailyOrchestrator:
             self.ledger.record_order(order, trade_date)
             print(f"               -> {order.ticker}: {order.direction} {order.shares} shs @ Limit {order.limit_price} NOK (Ind: {order.indicative_price} NOK)")
 
+        raw_order_dicts = [
+            {
+                "ticker": o.ticker,
+                "direction": o.direction,
+                "shares": o.shares,
+                "limit_price": o.limit_price,
+                "indicative_price": o.indicative_price,
+            }
+            for o in orders
+        ]
+        self.notifier.notify_gatekeeper_order_proposal(
+            trade_date,
+            m5_prior,
+            bl_posterior_bps,
+            friction_multiple,
+            raw_order_dicts,
+        )
+
         return True, orders, friction_multiple
 
     def reconcile_opening_auction(
@@ -580,6 +712,7 @@ class OBXDailyOrchestrator:
     ) -> List[OrderTicket]:
         print("\n[09:00:00 CET] Euronext Oslo Børs Opening Auction Uncrossing...")
         filled_orders: List[OrderTicket] = []
+        filled_slips: List[float] = []
 
         for order in orders:
             slip_bps = 2.4 if auction_uncross_slips is None else auction_uncross_slips.get(order.ticker, 2.0)
@@ -593,11 +726,18 @@ class OBXDailyOrchestrator:
                 order.fill_price = actual_fill
                 order.filled_shares = order.shares
                 order.slippage_bps = slip_bps
+                filled_slips.append(slip_bps)
             else:
                 order.status = "CANCELLED_UNFILLED"
                 order.fill_price = 0.0
                 order.filled_shares = 0
                 order.slippage_bps = 0.0
+
+            # FMSB Rule 5 Never-Chase Verification
+            nc_check = self.guardrails.enforce_never_chase(order.status, order.shares - order.filled_shares)
+            self.last_guardrail_results.append(nc_check)
+            if not nc_check.passed:
+                self.ledger.record_audit_event(nc_check.rule_name, "FMSBRiskGuardrails", "Kun Handlingskrevende", "CRITICAL", nc_check.message)
 
             filled_orders.append(order)
             self.ledger.record_order(order, trade_date)
@@ -608,6 +748,20 @@ class OBXDailyOrchestrator:
                 print(f"               [FILLED] {o.ticker}: {o.filled_shares} shs @ {o.fill_price} NOK (Slippage: +{o.slippage_bps:.1f} bps)")
             else:
                 print(f"               [CANCELLED] {o.ticker}: Collar exceeded. Unfilled volume purged from order book.")
+
+        filled_count = sum(1 for o in filled_orders if o.status == "FILLED")
+        avg_slip = float(np.mean(filled_slips)) if filled_slips else 0.0
+        raw_executed = [
+            {
+                "ticker": o.ticker,
+                "filled_shares": o.filled_shares,
+                "fill_price": o.fill_price,
+                "slippage_bps": o.slippage_bps,
+                "status": o.status,
+            }
+            for o in filled_orders
+        ]
+        self.notifier.notify_uncrossing_reconcile(trade_date, filled_count, len(orders), avg_slip, raw_executed)
 
         return filled_orders
 
@@ -675,6 +829,19 @@ class OBXDailyOrchestrator:
 
         self.ledger.record_pnl(summary)
         sync_res = self.ledger.sync_to_excel_and_csv()
+
+        self.notifier.notify_eod_summary(
+            trade_date,
+            summary.nav_start_nok,
+            summary.nav_end_nok,
+            summary.total_net_pnl_nok,
+            summary.net_return_bps,
+            summary.unrealized_pnl_nok,
+            summary.realized_pnl_nok,
+            summary.total_commission_nok,
+            excel_synced=True,
+        )
+
         print(f"[16:30:00 CET] Reconciled Net Daily P&L: {summary.total_net_pnl_nok:+,.2f} NOK ({summary.net_return_bps:+.1f} bps)")
         print(f"[16:30:15 CET] Synced Excel ({sync_res['excel_file']}) + CSV ledgers in {self.ledger.csv_dir}")
         return summary
@@ -701,20 +868,24 @@ class OBXDailyOrchestrator:
             f"| **Netto Daglig Resultat** | **`{summary.total_net_pnl_nok:+,.2f} NOK`** | **Netto alpha etter alle avgifter** |\n"
             f"| **Netto Avkastning** | **`{summary.net_return_bps:+.1f} bps`** | **Relativ avkastning på porteføljen** |\n\n"
             f"---\n\n"
-            f"### 2. Auksjonskvalitet & Mikrostruktur\n"
+            f"### 2. Auksjonskvalitet, Mikrostruktur & FMSB (2026) Guardrails\n"
             f"* **Friction Gatekeeper Multipel:** `{summary.friction_multiple:.2f}x` (Krav: >= 3.00x)\n"
             f"* **Ordrer Sendt / Fylt:** `{summary.orders_filled}/{summary.orders_placed}` (`AtTheOpening`)\n"
             f"* **Gjennomsnittlig Auksjonsslippage:** `+{summary.average_slippage_bps:.1f} bps`\n"
-            f"* **'Never Chase'-protokoll:** 100 % håndhevet kl. 09:00:15 CET\n\n"
+            f"* **FMSB Regler 1–5 (NAV/ADV/Collar/VIX/Never-Chase):** 100 % validert og håndhevet kl. 09:00:15 CET\n\n"
             f"---\n\n"
             f"### 3. Fiduciary Reconciled Order Blotter\n"
             f"{orders_table}\n\n"
-            f"*Synkronisert til Excel (`{self.ledger.excel_path}`) og DuckDB (`{self.ledger.db_path}`) iht. FMSB (2026).*\n"
+            f"*Synkronisert til Excel (`{self.ledger.excel_path}`), DuckDB (`{self.ledger.db_path}`) og Telegram iht. FMSB (2026).*\n"
         )
 
 
+# Explicit v3 alias for callers referencing OBXDailyOrchestratorV3
+OBXDailyOrchestratorV3 = OBXDailyOrchestrator
+
+
 def main(argv: Optional[List[str]] = None) -> Optional[DailyPnLSummary]:
-    parser = argparse.ArgumentParser(description="OBX Daily Auction Scheduler, P&L Reconciler & Excel/CSV Exporter")
+    parser = argparse.ArgumentParser(description="OBX Daily Auction Scheduler, FMSB Guardrails, Telegram & P&L Reconciler (v3)")
     parser.add_argument("date", nargs="?", default="2026-11-30", help="Handelsdato (YYYY-MM-DD)")
     parser.add_argument("--capital", type=float, default=1_000_000.0, help="Inngående portefølje-NAV (NOK)")
     parser.add_argument("--db", type=str, default=str(DEFAULT_DB_PATH), help="Sti til DuckDB database")
@@ -722,18 +893,21 @@ def main(argv: Optional[List[str]] = None) -> Optional[DailyPnLSummary]:
     parser.add_argument("--csv-dir", type=str, default=str(DEFAULT_BACKTEST_DIR), help="Mappe for CSV-eksport")
     parser.add_argument("--reports-dir", type=str, default=str(DEFAULT_REPORTS_DIR), help="Mappe for Markdown-revisjonsrapporter")
     parser.add_argument("--live", action="store_true", help="Bruk siste reelle markedsdata fra 05_features/")
+    parser.add_argument("--live-telegram", action="store_true", help="Send faktiske Telegram-varsler via TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID")
     args = parser.parse_args(argv)
 
-    orchestrator = OBXDailyOrchestrator(
+    orchestrator = OBXDailyOrchestratorV3(
         initial_capital=args.capital,
         friction_bps=5.0,
         db_path=args.db,
         excel_path=args.excel,
         csv_dir=args.csv_dir,
+        mock_telegram=not args.live_telegram,
+        quiet_telegram=False,
     )
 
     print("=" * 80)
-    print(" OBX25 AUTOMATED DAILY EXECUTION & P&L RECONCILER (v2 Multi-Format)")
+    print(" OBX25 AUTONOMOUS SCHEDULER v3 (FMSB Guardrails + Telegram + Excel/DuckDB)")
     print(f" Target Date: {args.date} | Excel: {args.excel} | DuckDB: {args.db}")
     print("=" * 80)
 

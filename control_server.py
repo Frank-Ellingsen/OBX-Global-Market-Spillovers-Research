@@ -16,7 +16,7 @@ import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import duckdb
 
@@ -35,6 +35,7 @@ ALLOWED_JOBS = {
     "run_models": [sys.executable, str(PROJECT_ROOT / "run_all_models.py"), str(PROJECT_ROOT)],
     "preopen_agents": [sys.executable, str(PROJECT_ROOT / "agents" / "orchestrator.py"), str(PROJECT_ROOT), "--execute-preopen"],
     "daily_reconciler": [sys.executable, str(PROJECT_ROOT / "scripts" / "daily_scheduler_and_pnl_reconciler.py")],
+    "trader_100k": [sys.executable, str(PROJECT_ROOT / "scripts" / "obx_autonomous_trader_100k.py")],
     "post_close": [sys.executable, str(PROJECT_ROOT / "scripts" / "post_close_accounting.py"), str(PROJECT_ROOT)],
     "narrative_committee": [sys.executable, str(PROJECT_ROOT / "agents" / "news_and_narrative_agent.py"), "nvidia_capex"],
     "sync_vault": [sys.executable, str(PROJECT_ROOT / "finance_knowledge_bank" / "scripts" / "ingest_knowledge_vault.py")],
@@ -199,6 +200,9 @@ def _build_status_payload() -> dict:
         "daily_pnl_ledger": _read_csv_rows("07_backtest/obx_daily_pnl_ledger.csv", limit=10),
         "daily_orders_blotter": _read_csv_rows("07_backtest/obx_daily_orders_blotter.csv", limit=14),
         "portfolio_positions": _read_csv_rows("07_backtest/obx_portfolio_positions.csv", limit=14),
+        "daily_pnl_ledger_100k": _read_csv_rows("07_backtest/100k_sleeve/obx_daily_pnl_ledger.csv", limit=10),
+        "daily_orders_blotter_100k": _read_csv_rows("07_backtest/100k_sleeve/obx_daily_orders_blotter.csv", limit=14),
+        "portfolio_positions_100k": _read_csv_rows("07_backtest/100k_sleeve/obx_portfolio_positions.csv", limit=14),
         "tax_ledger": _read_csv_rows("07_backtest/tax_ledger_summary.csv"),
         "drift_audit": _read_csv_rows("07_backtest/drift_audit_summary.csv"),
         "fmsb_audit_log": _read_fmsb_audit(limit=20),
@@ -248,21 +252,33 @@ class CockpitHandler(BaseHTTPRequestHandler):
                 self._send_html_file(pms_path)
             else:
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "PMS HTML not found"})
+        elif decoded_path in ("/autonomous", "/autonomous.html", "/OBX_Autonomous_Trading_PMS.html"):
+            auto_path = PROJECT_ROOT / "OBX_Autonomous_Trading_PMS.html"
+            if auto_path.exists():
+                self._send_html_file(auto_path)
+            else:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Autonomous PMS HTML not found"})
         elif decoded_path == "/api/status":
             self._send_json(HTTPStatus.OK, _build_status_payload())
         elif decoded_path == "/api/export-excel":
-            xlsx_path = PROJECT_ROOT / "07_backtest" / "obx_portfolio_reconciliation.xlsx"
+            qs = parse_qs(parsed.query)
+            sleeve = (qs.get("sleeve", [""])[0] or "").lower()
+            if sleeve == "100k":
+                xlsx_name = "obx_portfolio_reconciliation_100k.xlsx"
+            else:
+                xlsx_name = "obx_portfolio_reconciliation.xlsx"
+            xlsx_path = PROJECT_ROOT / "07_backtest" / xlsx_name
             if xlsx_path.exists():
                 raw_xlsx = xlsx_path.read_bytes()
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                self.send_header("Content-Disposition", 'attachment; filename="obx_portfolio_reconciliation.xlsx"')
+                self.send_header("Content-Disposition", f'attachment; filename="{xlsx_name}"')
                 self._send_security_headers()
                 self.send_header("Content-Length", str(len(raw_xlsx)))
                 self.end_headers()
                 self.wfile.write(raw_xlsx)
             else:
-                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Excel reconciliation workbook not found"})
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Excel reconciliation workbook ({xlsx_name}) not found"})
         else:
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 

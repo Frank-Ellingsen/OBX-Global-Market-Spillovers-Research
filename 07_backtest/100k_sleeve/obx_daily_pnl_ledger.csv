@@ -1,0 +1,2 @@
+﻿trade_date,nav_start_nok,nav_end_nok,realized_pnl_nok,unrealized_pnl_nok,total_net_pnl_nok,net_return_bps,total_commission_nok,average_slippage_bps,orders_placed,orders_filled,friction_multiple,gatekeeper_status
+2026-11-30,100000.0,100281.88,0.0,328.66,281.88,28.2,46.78,2.4,7,7,5.02,APPROVED_3X

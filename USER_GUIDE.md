@@ -19,10 +19,11 @@ Operational manual for daily portfolio controlling, pre-open spillover forecasti
 
 ## 2. Launching the Platform
 
-### Option A: Unified HTML Cockpit & PMS (Recommended)
+### Option A: Unified HTML Cockpit & PMS Suite (Recommended)
 Double-click `start_cockpit.bat` (or run `.\start_cockpit.bat` in PowerShell):
 - **Unified Cockpit**: `http://127.0.0.1:8080` (`index.html`)
-- **Quantitative PMS Dashboard**: `http://127.0.0.1:8080/pms` (`OBX_Portfolio_Management_System_(PMS).html`)
+- **25-Stock Quantitative PMS Dashboard**: `http://127.0.0.1:8080/pms` (`OBX_Portfolio_Management_System_(PMS).html`)
+- **Autonomous Intraday Trading & Replay PMS**: `http://127.0.0.1:8080/autonomous` (`OBX_Autonomous_Trading_PMS.html`)
 
 `start_cockpit.bat` detects `.venv` or `C:\venvs\obx25` automatically and launches `control_server.py` on port `8080`. If port `8080` is already listening, it opens the browser directly.
 
@@ -92,6 +93,24 @@ The PMS dashboard follows Tufte's high Data-Ink Ratio principles and implements 
    - Sends `POST /api/halt` and `POST /api/audit` to persist `HALT.lock` and log `KILL_SWITCH_ARMED` in DuckDB (`fmsb_audit_log`).
 3. Click **`Lås opp & gjenoppta drift`** inside the halt banner to clear `HALT.lock` and restore normal operation.
 
+### 4.8 Autonomous Intraday Trading & Replay PMS (`http://127.0.0.1:8080/autonomous`)
+- **Simulation Clock & Milestones (`08:30 – 16:25 CET`)**: Run continuous simulation (`1x`, `5x`, `20x`) or click any of the 8 session milestones (`08:35 AI nyhetsskanning`, `08:45 Pre-open datalås`, `09:00 Åpningsauksjon`, `10:30 Formiddagsmom.`, `14:30 US makro`, `15:30 Wall St åpning`, `16:20 Før-slutt`, `16:25 EOD sluttoppgjør`) to jump forward/backward deterministically.
+- **Macro Shock Scenarios**: Test portfolio resilience across `Basis-smitte (+55 bps)`, `OPEC+ Oljesjokk (Brent +4,8 %)`, `Trump-toll & Høy-VIX Sjokk (VIX 27,8 -> Contagion Defense)`, and `NVIDIA / Huang Capex-rally`.
+- **95% AI Noise Filter & T+0 Identity**: Toggle between filtered signals (`Kun Signaler`) and full social/news noise, inspect the 7 core OBX25 MTM positions, download the live `.xlsx` ledger (`Hovedbok (.xlsx)`), or arm the 5-second two-step Kill Switch synced with `HALT.lock` and DuckDB `fmsb_audit_log`.
+
+### 4.9 FMSB (2026) Guardrails & Telegram Alerts (`v3`)
+`scripts/daily_scheduler_and_pnl_reconciler.py` (`OBXDailyOrchestratorV3`) enforces all five FMSB rules via `agents/fmsb_risk_guardrails.py` (`20%` NAV ticket cap, `1.5%` ADV cap, `±50 bps` hard collar, `>= 3.0x` friction gatekeeper, `VIX >= 25.0` systemic circuit breaker + `> 60 bps` model-agent divergence 50% brake, and `09:00:15` Never-Chase verification) and dispatches formatted alerts via `scripts/telegram_notifier.py`:
+```powershell
+# Default dry-run / mock Telegram mode (safe for testing & local runs)
+python scripts/daily_scheduler_and_pnl_reconciler.py 2026-11-30 --live
+
+# Live Telegram Bot dispatch (reads TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID from environment / .env)
+python scripts/daily_scheduler_and_pnl_reconciler.py 2026-11-30 --live --live-telegram
+
+# Dedicated 100,000 NOK Start Portfolio Sleeve (writes *_100k tables & obx_portfolio_reconciliation_100k.xlsx)
+.\run_obx_trader_100k.bat 2026-11-30
+```
+
 ---
 
 ## 5. Windows 11 Automated Scheduling
@@ -101,10 +120,14 @@ To run morning (`08:35 CET`) and EOD (`16:26 CET`) workflows automatically Monda
 1. **Install Scheduled Tasks**:
    ```powershell
    .\setup_windows_tasks.bat
+   # Or directly via PowerShell (-Mode All | Pipeline | Trader100k):
+   powershell -ExecutionPolicy Bypass -File .\scripts\setup_task_scheduler.ps1 -Mode All
    ```
-   This registers two tasks under `/rl LIMITED` (standard user context so `G:\My Drive` and user Python packages remain accessible):
+   This registers four tasks under `-LogonType Interactive -RunLevel Limited` (with `-WakeToRun`, `-AllowStartIfOnBatteries`, and `-StartWhenAvailable` so `G:\My Drive` and user Python packages remain accessible without UAC isolation):
    - `OBX25_Morning_PreOpen` -> `run_daily_pipeline.bat morning` (`08:35` Mon–Fri)
    - `OBX25_Evening_EOD_Reconcile` -> `run_daily_pipeline.bat eod` (`16:26` Mon–Fri)
+   - `OBX25_TradingDesk_Morning_0835` -> `run_obx_trader_100k.bat auto --no-pause` (`08:35` Mon–Fri)
+   - `OBX25_TradingDesk_Evening_1625` -> `run_obx_trader_100k.bat auto --no-pause` (`16:25` Mon–Fri)
 
 2. **Manual CLI Modes**:
    ```powershell
@@ -131,11 +154,11 @@ Query the updated knowledge bank via the RAG Chatbot (`:8502`) launched from the
 
 ## 7. Verification & Troubleshooting
 
-### Run the Full Automated Test Suite (22 Tests)
+### Run the Full Automated Test Suite (24 Tests)
 ```powershell
 python -u -m unittest discover -s "G:\My Drive\OBX Global Market Spillovers Research\tests" -v
 ```
-This verifies pipeline data integrity, zero `t+1` look-ahead leakage, `3.0x` friction & *Fritaksmetoden* tax accounting, `daily_scheduler_and_pnl_reconciler.py`, Dual-Vault RAG retrieval, headless Streamlit `AppTest`, and Cockpit/PMS HTTP endpoints (`/pms`, `/api/status`, `/api/audit`, `/api/export-excel`).
+This verifies pipeline data integrity, zero `t+1` look-ahead leakage, `3.0x` friction & *Fritaksmetoden* tax accounting, FMSB Rules 1–5 & `OBXDailyOrchestratorV3` Telegram dispatch, Dual-Vault RAG retrieval, headless Streamlit `AppTest`, and Cockpit/PMS HTTP endpoints (`/pms`, `/autonomous`, `/api/status`, `/api/audit`, `/api/export-excel`).
 
 ### Common Issues
 - **Kill Switch stays active after restart**: Check for `07_backtest/HALT.lock` or click **Lås opp & gjenoppta drift** in `/pms` (or **UNLOCK** in `:8080`).

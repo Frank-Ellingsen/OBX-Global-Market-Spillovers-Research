@@ -156,6 +156,7 @@
     </div>
     <div class="header-actions">
       <a href="OBX_Portfolio_Management_System_(PMS).html" style="text-decoration:none;"><button type="button" class="ok">Open Quantitative PMS Dashboard</button></a>
+      <a href="OBX_Autonomous_Trading_PMS.html" style="text-decoration:none;"><button type="button" class="primary">Open Autonomous Trading PMS</button></a>
       <button class="primary" onclick="launchStreamlit('workbench')">Open Streamlit Workbench (:8501)</button>
       <button onclick="launchStreamlit('spillover')">Open Spillover &amp; Agentic UI (:8504)</button>
       <button onclick="launchStreamlit('chatbot')">Open Knowledge Chatbot (:8502)</button>
@@ -249,6 +250,10 @@
       <div class="wf-card">
         <div><div class="wf-title">Daily Auction &amp; P&amp;L Reconciler</div><div class="wf-desc">scripts/daily_scheduler_and_pnl_reconciler.py</div></div>
         <button class="primary" onclick="runJob('daily_reconciler')">Run</button>
+      </div>
+      <div class="wf-card">
+        <div><div class="wf-title">Autonomous Trader (100k NOK Sleeve)</div><div class="wf-desc">scripts/obx_autonomous_trader_100k.py (Start 100k)</div></div>
+        <button class="primary" onclick="runJob('trader_100k')">Run</button>
       </div>
       <div class="wf-card">
         <div><div class="wf-title">Post-Close Tax &amp; Drift Audit</div><div class="wf-desc">scripts/post_close_accounting.py</div></div>
