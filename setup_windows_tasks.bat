@@ -26,7 +26,7 @@ if !EXIT_CODE! NEQ 0 (
 )
 
 echo ==============================================================================
-echo  INSTALLATION COMPLETE - UNIFIED OBX25 SCHEDULED TASKS ACTIVE (08:35 & 16:26)
+echo  INSTALLATION COMPLETE - UNIFIED OBX25 SCHEDULED TASKS ACTIVE (08:35 and 16:26)
 echo ==============================================================================
 if /i "%~1" NEQ "--no-pause" pause
 exit /b 0

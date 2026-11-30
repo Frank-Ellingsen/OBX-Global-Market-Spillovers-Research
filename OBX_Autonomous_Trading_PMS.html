@@ -2292,12 +2292,12 @@
     function syncBackendHaltAndAudit(arm, eventType, severity, message) {
       fetch(`/api/halt`, {
         method: `POST`,
-        headers: { `Content-Type`: `application/json` },
+        headers: { 'Content-Type': `application/json` },
         body: JSON.stringify({ arm: Boolean(arm), actor: `AUTONOMOUS_PMS` })
       }).catch(() => {});
       fetch(`/api/audit`, {
         method: `POST`,
-        headers: { `Content-Type`: `application/json` },
+        headers: { 'Content-Type': `application/json` },
         body: JSON.stringify({
           event_type: eventType,
           actor: `AUTONOMOUS_PMS`,

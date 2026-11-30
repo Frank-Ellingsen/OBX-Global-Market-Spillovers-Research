@@ -430,6 +430,22 @@ class TestIncorporatedModules(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
 
+        # 5. Verify zero JS syntax errors across all 3 HTML dashboards using node --check (when available)
+        import re
+        import subprocess
+        if shutil.which("node"):
+            for html_name in ("OBX_Autonomous_Trading_PMS.html", "OBX_Portfolio_Management_System_(PMS).html", "index.html"):
+                html_src = (PROJECT_ROOT / html_name).read_text(encoding="utf-8")
+                for idx, script_body in enumerate(re.findall(r"<script>(.*?)</script>", html_src, flags=re.S)):
+                    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tf:
+                        tf.write(script_body)
+                        tmp_js = tf.name
+                    try:
+                        chk = subprocess.run(["node", "--check", tmp_js], capture_output=True, text=True)
+                        self.assertEqual(chk.returncode, 0, f"JS syntax error in {html_name} script #{idx}: {chk.stderr}")
+                    finally:
+                        Path(tmp_js).unlink(missing_ok=True)
+
     def test_09_autonomous_trader_100k_sleeve_and_batch_launcher(self):
         import json
         import threading
