@@ -1,6 +1,7 @@
 # Secrets & IDE
 .env
 .env.*
+!.env.example
 .vscode/
 
 # Python & environments

@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -25,6 +26,16 @@ from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger("TelegramNotifier")
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _safe_console_print(text: str) -> None:
+    """Prints text safely on Windows cp1252 redirected logs without UnicodeEncodeError."""
+    enc = getattr(sys.stdout, "encoding", None) or "utf-8"
+    try:
+        print(text)
+    except UnicodeEncodeError:
+        safe = text.encode(enc, errors="replace").decode(enc, errors="replace")
+        print(safe)
 
 
 def _read_dotenv_var(var_name: str) -> Optional[str]:
@@ -73,11 +84,11 @@ class TelegramNotifier:
         self.sent_messages.append(html_text)
         if self.mock_mode or not self.bot_token or not self.chat_id:
             if not self.quiet_mock:
-                print("\n" + "─" * 60)
-                print(" [TELEGRAM DISPATCH (MOCK MODE)]")
-                print("─" * 60)
-                print(html_text)
-                print("─" * 60 + "\n")
+                _safe_console_print("\n" + "-" * 60)
+                _safe_console_print(" [TELEGRAM DISPATCH (MOCK MODE)]")
+                _safe_console_print("-" * 60)
+                _safe_console_print(html_text)
+                _safe_console_print("-" * 60 + "\n")
             return True
 
         payload = json.dumps(

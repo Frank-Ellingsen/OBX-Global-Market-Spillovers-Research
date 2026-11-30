@@ -1,19 +1,23 @@
 # ==============================================================================
-# OBX-25 AUTONOMOUS TRADING DESK & RESEARCH PIPELINE - WINDOWS 11 TASK SCHEDULER
+# OBX-25 UNIFIED AUTONOMOUS TRADING DESK & RESEARCH PIPELINE - TASK SCHEDULER
 # ==============================================================================
-# Unified Task Scheduler installer (incorporating setup_tasks.ps1):
-#   1. OBX25_Morning_PreOpen          (Mon-Fri 08:35 CET -> run_daily_pipeline.bat morning)
-#   2. OBX25_Evening_EOD_Reconcile    (Mon-Fri 16:26 CET -> run_daily_pipeline.bat eod)
-#   3. OBX25_TradingDesk_Morning_0835 (Mon-Fri 08:35 CET -> run_obx_trader_100k.bat auto --no-pause)
-#   4. OBX25_TradingDesk_Evening_1625 (Mon-Fri 16:25 CET -> run_obx_trader_100k.bat auto --no-pause)
+# Default (-Mode Unified): Registers 2 clean, zero-collision Mon-Fri tasks
+# running BOTH the 1M Institutional Pipeline and the 100k Autonomous Desk
+# sequentially via run_daily_pipeline.bat (preventing concurrent DuckDB locks):
+#   1. OBX25_Morning_PreOpen        (Mon-Fri 08:35 CET -> run_daily_pipeline.bat morning)
+#   2. OBX25_Evening_EOD_Reconcile  (Mon-Fri 16:26 CET -> run_daily_pipeline.bat eod)
+#
+# Optional (-Mode Split): Also registers separate 100k desk tasks:
+#   - OBX25_TradingDesk_Morning_0835 (08:35 CET -> run_obx_trader_100k.bat auto --no-pause)
+#   - OBX25_TradingDesk_Evening_1625 (16:25 CET -> run_obx_trader_100k.bat auto --no-pause)
 #
 # Uses -LogonType Interactive -RunLevel Limited so user-mounted Google Drive (G:\)
 # and %LOCALAPPDATA%\Python remain accessible without UAC drive isolation.
 # ==============================================================================
 
 param(
-    [ValidateSet("All", "Pipeline", "Trader100k")]
-    [string]$Mode = "All"
+    [ValidateSet("Unified", "Split", "Trader100k")]
+    [string]$Mode = "Unified"
 )
 
 $ErrorActionPreference = "Stop"
@@ -38,9 +42,9 @@ $Principal = New-ScheduledTaskPrincipal `
     -LogonType Interactive `
     -RunLevel Limited
 
-if ($Mode -in @("All", "Pipeline")) {
+if ($Mode -in @("Unified", "Split")) {
     if (-not (Test-Path $PipelineBat)) {
-        throw "Missing daily pipeline script: $PipelineBat"
+        throw "Missing unified daily pipeline script: $PipelineBat"
     }
 
     $ActionPipeMorning  = New-ScheduledTaskAction `
@@ -55,7 +59,7 @@ if ($Mode -in @("All", "Pipeline")) {
         -Trigger $TriggerPipeMorning `
         -Settings $Settings `
         -Principal $Principal `
-        -Description "OBX25 08:35 CET Pre-Open Data Refresh, 7-Agent CIO Orchestrator & AtTheOpening Limit-Collar Blotter" `
+        -Description "OBX25 Unified 08:35 CET Pre-Open: Market Refresh, 7-Agent CIO, 1M Sleeve & 100k Autonomous Desk (sequential)" `
         -Force | Out-Null
     Write-Host "[OK] Registered: OBX25_Morning_PreOpen (Mon-Fri 08:35 CET)" -ForegroundColor Green
 
@@ -71,12 +75,18 @@ if ($Mode -in @("All", "Pipeline")) {
         -Trigger $TriggerPipeEvening `
         -Settings $Settings `
         -Principal $Principal `
-        -Description "OBX25 16:26 CET EOD P&L Reconciliation, Rolling NAV, Excel/DuckDB Sync, Fritaksmetoden Tax Audit & RAG Sync" `
+        -Description "OBX25 Unified 16:26 CET EOD: 1M & 100k Sleeve Reconcile, Excel/DuckDB Sync, Fritaksmetoden Tax Audit & RAG Sync" `
         -Force | Out-Null
     Write-Host "[OK] Registered: OBX25_Evening_EOD_Reconcile (Mon-Fri 16:26 CET)" -ForegroundColor Green
 }
 
-if ($Mode -in @("All", "Trader100k")) {
+if ($Mode -eq "Unified") {
+    # Remove redundant split tasks so 100k desk does not double-run alongside the unified pipeline
+    Unregister-ScheduledTask -TaskName "OBX25_TradingDesk_Morning_0835" -Confirm:$false -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName "OBX25_TradingDesk_Evening_1625" -Confirm:$false -ErrorAction SilentlyContinue
+}
+
+if ($Mode -in @("Split", "Trader100k")) {
     if (-not (Test-Path $TraderBat)) {
         throw "Missing 100k autonomous trader script: $TraderBat"
     }
@@ -123,7 +133,6 @@ Get-ScheduledTask -TaskName "OBX25_*" | Sort-Object TaskName | ForEach-Object {
         NextRunTime    = $info.NextRunTime
         LastTaskResult = $info.LastTaskResult
         WakeToRun      = $_.Settings.WakeToRun
-        AllowOnBattery = $_.Settings.AllowStartIfOnBatteries
         RunLevel       = $_.Principal.RunLevel
         Arguments      = $_.Actions[0].Arguments
     }

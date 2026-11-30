@@ -17,7 +17,7 @@ if not exist "%PS_SETUP%" (
     exit /b 1
 )
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_SETUP%" -Mode All
+powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_SETUP%" -Mode Unified
 set "EXIT_CODE=!ERRORLEVEL!"
 
 if !EXIT_CODE! NEQ 0 (
@@ -26,7 +26,7 @@ if !EXIT_CODE! NEQ 0 (
 )
 
 echo ==============================================================================
-echo  INSTALLATION COMPLETE - ALL 4 OBX25 SCHEDULED TASKS ACTIVE
+echo  INSTALLATION COMPLETE - UNIFIED OBX25 SCHEDULED TASKS ACTIVE (08:35 & 16:26)
 echo ==============================================================================
 if /i "%~1" NEQ "--no-pause" pause
 exit /b 0

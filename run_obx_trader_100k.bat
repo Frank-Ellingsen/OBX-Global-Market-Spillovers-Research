@@ -1,6 +1,8 @@
 @echo off
 setlocal enabledelayedexpansion
 title OBX25 Autonomous Trader (100k Start Portfolio)
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8:replace"
 
 REM ============================================================================
 REM  OBX25 START PORTFOLIO (100,000 NOK) - AUTONOMOUS LAUNCHER

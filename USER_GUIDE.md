@@ -113,30 +113,49 @@ python scripts/daily_scheduler_and_pnl_reconciler.py 2026-11-30 --live --live-te
 
 ---
 
-## 5. Windows 11 Automated Scheduling
+## 5. One-Go Automation, Windows 11 Scheduler & `.env` Setup
 
-To run morning (`08:35 CET`) and EOD (`16:26 CET`) workflows automatically Monday–Friday:
+### 5.1 One-Go Master Launcher (`run_all_one_go.bat`)
+To execute the entire daily workflow (both the **1M NOK Institutional Pipeline** and the **100k NOK Autonomous Desk** sequentially) and launch the `:8080` Cockpit + `/pms` + `/autonomous` dashboards in one click:
+```powershell
+.\run_all_one_go.bat          # Runs auto mode (morning < 12:00, eod >= 12:00) + opens PMS UIs
+.\run_all_one_go.bat full     # Runs complete Morning + EOD + Tax/Drift + RAG sync + opens UIs
+```
 
-1. **Install Scheduled Tasks**:
+### 5.2 Unified Windows 11 Task Scheduler (Zero-Collision)
+To run morning (`08:35 CET`) and EOD (`16:26 CET`) automatically Monday–Friday without concurrent DuckDB lock contention:
+
+1. **Install Unified Scheduled Tasks**:
    ```powershell
    .\setup_windows_tasks.bat
-   # Or directly via PowerShell (-Mode All | Pipeline | Trader100k):
-   powershell -ExecutionPolicy Bypass -File .\scripts\setup_task_scheduler.ps1 -Mode All
+   # Or directly via PowerShell (-Mode Unified | Split | Trader100k):
+   powershell -ExecutionPolicy Bypass -File .\scripts\setup_task_scheduler.ps1 -Mode Unified
    ```
-   This registers four tasks under `-LogonType Interactive -RunLevel Limited` (with `-WakeToRun`, `-AllowStartIfOnBatteries`, and `-StartWhenAvailable` so `G:\My Drive` and user Python packages remain accessible without UAC isolation):
-   - `OBX25_Morning_PreOpen` -> `run_daily_pipeline.bat morning` (`08:35` Mon–Fri)
-   - `OBX25_Evening_EOD_Reconcile` -> `run_daily_pipeline.bat eod` (`16:26` Mon–Fri)
-   - `OBX25_TradingDesk_Morning_0835` -> `run_obx_trader_100k.bat auto --no-pause` (`08:35` Mon–Fri)
-   - `OBX25_TradingDesk_Evening_1625` -> `run_obx_trader_100k.bat auto --no-pause` (`16:25` Mon–Fri)
+   `-Mode Unified` registers **2 sequential Mon–Fri tasks** under `-LogonType Interactive -RunLevel Limited` (with `-WakeToRun`, `-AllowStartIfOnBatteries`, `-StartWhenAvailable`, and `PYTHONUTF8=1` so `G:\My Drive` stays mounted and redirected logs never hit Windows `cp1252` encoding errors):
+   - **`OBX25_Morning_PreOpen` (`08:35` Mon–Fri)** -> `run_daily_pipeline.bat morning`: runs `update_pipeline.py` -> `agents/orchestrator.py --execute-preopen` -> `scripts/daily_scheduler_and_pnl_reconciler.py` (1M sleeve) -> `scripts/obx_autonomous_trader_100k.py` (100k sleeve).
+   - **`OBX25_Evening_EOD_Reconcile` (`16:26` Mon–Fri)** -> `run_daily_pipeline.bat eod`: reconciles both the 1M and 100k sleeves -> `scripts/post_close_accounting.py` (*Fritaksmetoden* Tax & Drift) -> `update_vectordb.py --all` (Dual-Vault RAG).
 
-2. **Manual CLI Modes**:
+2. **Manual Pipeline Modes**:
    ```powershell
-   .\run_daily_pipeline.bat morning   # Overnight refresh + 08:45 CIO & collar generation
-   .\run_daily_pipeline.bat eod       # Post-close P&L + tax reconciliation + Excel/DuckDB sync
-   .\run_daily_pipeline.bat full      # Morning + EOD + Dual-Vault RAG sync
+   .\run_daily_pipeline.bat morning   # 4-step Pre-Open (Market + CIO + 1M + 100k sleeves)
+   .\run_daily_pipeline.bat eod       # 4-step Post-Close (1M + 100k EOD + Tax/Drift + RAG)
+   .\run_daily_pipeline.bat full      # All 6 steps in one go
    .\run_daily_pipeline.bat auto      # Morning before 12:00, EOD at/after 12:00
    ```
-   Logs are written to `logs\trading_pipeline_YYYYMMDD.log`.
+   All unified logs are written to `logs\trading_pipeline_YYYYMMDD.log`.
+
+### 5.3 Environment Configuration (`.env`)
+Copy `.env.example` to `.env` (already ignored by `.gitignore` — **never commit `.env`**):
+
+| Variable Group | Keys | Purpose |
+| :--- | :--- | :--- |
+| **Local AI (Ollama / Fallback)** | `LLM_PROVIDER`, `OLLAMA_HOST`, `OLLAMA_MODEL`, `OLLAMA_TEMPERATURE`, `GEMINI_API_KEY`, `GEMINI_MODEL` | Local-first LLM orchestration (`Ollama` default at `http://127.0.0.1:11434`) with optional cloud fallback. |
+| **Telegram Alerts** | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Used by `scripts/telegram_notifier.py` when `--live-telegram` is passed; defaults to dry-run mock mode when omitted. |
+| **Storage Paths** | `DUCKDB_PATH`, `SQLITE_DB_PATH`, `TRADING_DB_PATH` | Embedded DuckDB (`obx_spillovers.duckdb`) and optional SQLite lookup state. |
+| **Broker / Execution** | `SAXO_ENV`, `SAXO_APP_KEY`, `SAXO_APP_SECRET`, `SAXO_ACCOUNT_KEY`, `ENABLE_AUTONOMOUS_TRADING` | Paper/simulation (`SAXO_ENV=sim`) vs. live broker credentials (`ENABLE_AUTONOMOUS_TRADING=false` by default). |
+| **Email / Webhooks** | `ALERT_EMAIL_TO`, `WEBHOOK_BASE_URL`, `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Optional out-of-band alerting. |
+
+> **Security Rule**: Always edit `.env` locally (never paste tokens into chat or version control). Verify `.env` is ignored via `git status` before pushing.
 
 ---
 
@@ -161,6 +180,7 @@ python -u -m unittest discover -s "G:\My Drive\OBX Global Market Spillovers Rese
 This verifies pipeline data integrity, zero `t+1` look-ahead leakage, `3.0x` friction & *Fritaksmetoden* tax accounting, FMSB Rules 1–5 & `OBXDailyOrchestratorV3` Telegram dispatch, Dual-Vault RAG retrieval, headless Streamlit `AppTest`, and Cockpit/PMS HTTP endpoints (`/pms`, `/autonomous`, `/api/status`, `/api/audit`, `/api/export-excel`).
 
 ### Common Issues
-- **Kill Switch stays active after restart**: Check for `07_backtest/HALT.lock` or click **Lås opp & gjenoppta drift** in `/pms` (or **UNLOCK** in `:8080`).
-- **DuckDB file lock on Windows**: Ensure no long-running interactive Python shell is holding an open read-write connection to `obx_spillovers.duckdb`. All Cockpit and Streamlit handlers use short-lived connections.
+- **Kill Switch stays active after restart**: Check for `HALT.lock` in the project root or click **Lås opp & gjenoppta drift** in `/pms` (or **UNLOCK** in `:8080`).
+- **DuckDB file lock on Windows**: Ensure no long-running interactive Python shell is holding an open read-write connection to `obx_spillovers.duckdb`. All Cockpit and Streamlit handlers use short-lived connections with retry backoff, and `-Mode Unified` runs the 1M and 100k sleeves sequentially.
+- **Task Scheduler `UnicodeEncodeError` in redirected logs**: All `.bat` launchers enforce `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8:replace`, and `scripts/telegram_notifier.py` sanitizes console output on `cp1252` streams.
 - **Task Scheduler fails to access `G:\My Drive`**: Verify the tasks were created with `/rl LIMITED` (via `setup_windows_tasks.bat`) rather than "Run with highest privileges", which isolates mapped drives in Windows 11.
